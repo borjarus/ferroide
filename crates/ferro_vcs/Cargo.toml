@@ -19,10 +19,10 @@ tracing.workspace = true
 ferro_services.workspace = true
 # Reading (status, log, refs, blobs, tree diffs, blame). Network and
 # writing go through the git CLI, so no transport features.
-gix = { version = "0.90.0", default-features = false, features = ["sha1", "status", "revision", "blob-diff", "blame", "max-control"] }
-similar = "2"
+gix = { version = "0.91.0", default-features = false, features = ["sha1", "status", "revision", "blob-diff", "blame", "max-control"] }
+similar = "3"
 # The same version as ferro_project.
-notify = { version = "8", default-features = false, features = ["macos_fsevent"] }
+notify = { version = "9", default-features = false, features = ["macos_fsevent"] }
 
 [dev-dependencies]
 tempfile = "3"
