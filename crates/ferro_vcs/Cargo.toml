@@ -1,0 +1,31 @@
+[package]
+name = "ferro_vcs"
+description = "Git for FerroIDE: reading with gix, writing and network operations with the git CLI"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+futures.workspace = true
+async-channel.workspace = true
+smol.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+ferro_services.workspace = true
+# Reading (status, log, refs, blobs, tree diffs, blame). Network and
+# writing go through the git CLI, so no transport features.
+gix = { version = "0.90.0", default-features = false, features = ["sha1", "status", "revision", "blob-diff", "blame", "max-control"] }
+similar = "2"
+# The same version as ferro_project.
+notify = { version = "8", default-features = false, features = ["macos_fsevent"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

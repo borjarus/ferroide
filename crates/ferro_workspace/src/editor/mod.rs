@@ -14,6 +14,8 @@
 //! reduced mode, and the text commands (Ctrl+D, line moves, comments…) are
 //! computed by `ferro_text::ops` ([`editing`]).
 
+mod changes;
+pub mod debug;
 pub mod document;
 mod editing;
 pub mod model;
@@ -56,6 +58,10 @@ use gpui_kit::{
 use serde::{Deserialize, Serialize};
 
 use crate::app_state::AppState;
+pub use changes::{
+    change_at_line, next_change, old_text, open_editors_for, open_text, reload_all_open_editors,
+    reload_open_editors, revert_edit,
+};
 use document::{DiskInfo, DiskState, Loaded, SaveError};
 use providers::{CODE_ACTION_PROVIDER_ID, LanguageProviders, from_lsp_pos, to_lsp_pos};
 
@@ -128,6 +134,11 @@ pub enum EditorCommand {
     TypeHierarchy,
     FormatDocument,
     OrganizeImports,
+    /// Stage 9: move to the next / previous VCS change, revert the one at
+    /// the caret.
+    NextChange,
+    PreviousChange,
+    RevertHunk,
 }
 
 enum Content {
@@ -172,6 +183,8 @@ pub struct EditorPanel {
     analysis: Analysis,
     /// Breakpoints of this file, from the debug service.
     breakpoints: Vec<Breakpoint>,
+    /// The execution point and inline values (Stage 10).
+    debug: debug::DebugMarks,
     gutter: GutterDecorationCollection,
     analysis_task: Task<()>,
     diagnostics_task: Task<()>,
@@ -202,6 +215,9 @@ pub struct EditorPanel {
     /// loads (a modeline or shebang can decide).
     language: SharedString,
     syntax: syntax::SyntaxState,
+    /// The line whose VCS change popup is open (a marker was clicked).
+    change_popup: Option<u32>,
+    vcs_task: Task<()>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -225,7 +241,7 @@ impl EditorPanel {
         let read = document::load(&path, services, None);
         let services = services.clone();
         let language = crate::languages::language_for(&path);
-        cx.new(|cx| {
+        let editor = cx.new(|cx| {
             let read = cx.background_spawn(read);
             cx.spawn_in(window, async move |this, cx| {
                 let result = read.await;
@@ -277,17 +293,20 @@ impl EditorPanel {
             });
 
             // Breakpoints change from the gutter, the Debug tool window or
-            // another split of the same file.
+            // another split of the same file; the execution point moves
+            // with every stop and frame selection.
             let events = services.debug.subscribe();
             cx.spawn(async move |this, cx| {
                 while let Ok(event) = events.recv().await {
-                    if event != DebugEvent::BreakpointsChanged {
-                        continue;
-                    }
-                    if this
-                        .update(cx, |this, cx| this.refresh_breakpoints(cx))
-                        .is_err()
-                    {
+                    let alive = this.update(cx, |this, cx| match event {
+                        DebugEvent::BreakpointsChanged => this.refresh_breakpoints(cx),
+                        DebugEvent::FrameSelected
+                        | DebugEvent::ThreadsChanged
+                        | DebugEvent::StateChanged(_)
+                        | DebugEvent::Ended(_) => this.refresh_debug(cx),
+                        DebugEvent::Output | DebugEvent::WatchesChanged => {}
+                    });
+                    if alive.is_err() {
                         break;
                     }
                 }
@@ -310,6 +329,7 @@ impl EditorPanel {
                 services,
                 analysis: Analysis::default(),
                 breakpoints,
+                debug: debug::DebugMarks::default(),
                 gutter: GutterDecorationCollection::default(),
                 analysis_task: Task::ready(()),
                 diagnostics_task: Task::ready(()),
@@ -328,11 +348,15 @@ impl EditorPanel {
                 occurrence_whole_word: false,
                 language,
                 syntax: Default::default(),
+                change_popup: None,
+                vcs_task: Task::ready(()),
                 _subscriptions: Vec::new(),
             };
             this._subscriptions.push(activation);
             this
-        })
+        });
+        changes::register(&editor, cx);
+        editor
     }
 
     /// Put loaded text into a new editor state and run the first analysis.
@@ -345,6 +369,8 @@ impl EditorPanel {
         self.saved = state.read(cx).text().clone();
         self.dirty = false;
         self.content = Content::Loaded(state);
+        self.remember_text_for_breakpoints(cx);
+        self.refresh_debug(cx);
         if let Some(position) = self.pending_position.take() {
             self.go_to(position, window, cx);
         }
@@ -369,7 +395,11 @@ impl EditorPanel {
         cx: &mut Context<Self>,
     ) -> Entity<EditorState> {
         let settings = AppState::editor_settings(&self.path, cx).clone();
-        let providers = LanguageProviders::new(self.path.clone(), self.services.language.clone());
+        let providers = LanguageProviders::with_debug(
+            self.path.clone(),
+            self.services.language.clone(),
+            self.services.debug.clone(),
+        );
         // Large files: no highlighting and no soft wrap (plan §5.5).
         let large = self.disk.is_large();
         self.language = crate::languages::detect(&self.path, &text);
@@ -438,6 +468,7 @@ impl EditorPanel {
     fn on_text_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // Background indexing waits while the user types.
         self.services.search.user_activity();
+        self.shift_breakpoints_after_edit(cx);
         // Typing in a preview tab keeps it.
         self.set_preview(false, cx);
         self.occurrences.clear();
@@ -774,6 +805,9 @@ impl EditorPanel {
             EditorCommand::TypeHierarchy => self.hierarchy(true, window, cx),
             EditorCommand::FormatDocument => self.format_document(false, window, cx),
             EditorCommand::OrganizeImports => self.format_document(true, window, cx),
+            EditorCommand::NextChange => self.go_to_change(true, window, cx),
+            EditorCommand::PreviousChange => self.go_to_change(false, window, cx),
+            EditorCommand::RevertHunk => self.revert_change_at_caret(window, cx),
             _ => self.run_text_command(command, &state, window, cx),
         }
     }
@@ -977,6 +1011,12 @@ impl EditorPanel {
                     this.services
                         .language
                         .document_saved(&this.path, &snapshot.to_string());
+                    crate::vcs::local_history::file_saved(
+                        &this.path,
+                        &snapshot.to_string(),
+                        &this.services,
+                        cx,
+                    ); // Stage 9: Local History + blame
                     this.saved = snapshot;
                     this.external = None;
                     this.update_dirty(cx);

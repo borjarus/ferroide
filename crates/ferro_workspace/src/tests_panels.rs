@@ -4,7 +4,8 @@
 use std::{path::PathBuf, time::Instant};
 
 use ferro_services::{
-    AnsiColor, Diagnostic, EntryKind, Services, Severity, TextPos, TextRange,
+    AnsiColor, ConsoleKind, DebugState, Diagnostic, EntryKind, Services, Severity, StepKind,
+    TextPos, TextRange,
     mock::{MockConfig, SyntheticTree},
 };
 use ferro_settings::{Paths, Settings};
@@ -388,22 +389,30 @@ fn debug_view_expands_variables_and_tracks_breakpoints(cx: &mut TestAppContext) 
     let (window, view, services) = open_view(cx, MockConfig::instant(), |s, w, cx| {
         DebugView::new(s, w, cx)
     });
-    assert!(!cx.read(|cx| view.read(cx).variable_rows().is_empty()));
+    cx.run_until_parked();
+    // The mock's watch, then the Locals scope, open by default.
+    assert_eq!(cx.read(|cx| view.read(cx).watches().len()), 1);
+    assert!(cx.read(|cx| view.read(cx).variable_rows().len()) >= 3);
+    let watch = cx.read(|cx| view.read(cx).watches()[0].value.clone());
+    assert_eq!(watch.unwrap().unwrap().value, "3", "config.retries");
+
     // `main`'s frame holds the structured `config`.
     with(cx, window, &view, |v, w, cx| v.select_frame(1, 1, w, cx));
-    let top = cx.read(|cx| view.read(cx).variable_rows().len());
-    assert!(top > 0, "the paused frame has variables");
-    let expandable = cx.read(|cx| {
-        view.read(cx)
-            .variables()
-            .iter()
-            .position(|v| !v.children.is_empty())
-    });
-    let ix = expandable.expect("a structured variable");
-    with(cx, window, &view, |v, _, cx| {
-        v.toggle_variable(vec![ix], cx)
-    });
-    assert!(cx.read(|cx| view.read(cx).variable_rows().len()) > top);
+    cx.run_until_parked();
+    let rows = cx.read(|cx| view.read(cx).variable_rows());
+    let config = rows
+        .iter()
+        .find(|p| {
+            cx.read(|cx| {
+                view.read(cx)
+                    .variable_at(p)
+                    .is_some_and(|v| v.name == "config")
+            })
+        })
+        .cloned()
+        .expect("a structured variable");
+    with(cx, window, &view, |v, _, cx| v.toggle_variable(config, cx));
+    assert!(cx.read(|cx| view.read(cx).variable_rows().len()) > rows.len());
 
     let before = cx.read(|cx| view.read(cx).breakpoint_count());
     services
@@ -416,10 +425,45 @@ fn debug_view_expands_variables_and_tracks_breakpoints(cx: &mut TestAppContext) 
         v.evaluate("1+2", cx);
         v.evaluate("no_such_variable", cx);
     });
+    cx.run_until_parked();
     let console = cx.read(|cx| view.read(cx).console_lines().to_vec());
-    let n = console.len();
-    assert_eq!(console[n - 3].text.as_ref(), "3");
-    assert!(console[n - 1].error);
+    let results: Vec<_> = console
+        .iter()
+        .filter(|l| matches!(l.kind, ConsoleKind::Result | ConsoleKind::Error))
+        .collect();
+    assert!(
+        results
+            .iter()
+            .any(|l| l.kind == ConsoleKind::Result && l.text == "3")
+    );
+    assert!(results.iter().any(|l| l.kind == ConsoleKind::Error));
+    assert!(console.iter().any(|l| l.text == "> 1+2"));
+}
+
+#[gpui_kit::test]
+fn debug_view_steps_and_stops_the_mock_session(cx: &mut TestAppContext) {
+    let (window, view, services) = open_view(cx, MockConfig::instant(), |s, w, cx| {
+        DebugView::new(s, w, cx)
+    });
+    cx.run_until_parked();
+    let top_line = |cx: &mut TestAppContext| {
+        cx.read(|cx| {
+            let v = view.read(cx);
+            let (t, f) = v.selected_frame().unwrap();
+            v.threads().iter().find(|x| x.id == t).unwrap().frames[f].line
+        })
+    };
+    assert_eq!(top_line(cx), 9);
+    with(cx, window, &view, |v, _, cx| v.step(StepKind::Over, cx));
+    cx.run_until_parked();
+    assert_eq!(top_line(cx), 12);
+    with(cx, window, &view, |v, _, cx| v.resume(cx));
+    cx.run_until_parked();
+    assert_eq!(cx.read(|cx| view.read(cx).state()), DebugState::Running);
+    with(cx, window, &view, |v, _, cx| v.stop(cx));
+    cx.run_until_parked();
+    assert_eq!(services.debug.state(), DebugState::NotStarted);
+    assert!(cx.read(|cx| view.read(cx).threads().is_empty()));
 }
 
 // ---------------------------------------------------------------------------

@@ -136,6 +136,60 @@ gpui_kit::actions!(
     ]
 );
 
+// Stage 9: commit, branches and repository operations.
+gpui_kit::actions!(
+    ferro,
+    [
+        Commit,
+        Push,
+        UpdateProject,
+        Fetch,
+        NewBranch,
+        ShowBranches,
+        RollbackChanges,
+        ShelveChanges,
+        StashChanges,
+        ContinueOperation,
+        AbortOperation,
+        NextChange,
+        PreviousChange,
+        RevertHunk,
+    ]
+);
+
+// Stage 9: log, annotate, file history, stash & shelf, local history.
+gpui_kit::actions!(
+    ferro,
+    [
+        ShowGitLog,
+        AnnotateWithGitBlame,
+        ToggleInlineBlame,
+        ShowFileHistory,
+        ShowLocalHistory,
+        ShowStashesAndShelf,
+    ]
+);
+
+// Stage 10: debugging.
+gpui_kit::actions!(
+    ferro,
+    [
+        Resume,
+        Pause,
+        StepOver,
+        StepInto,
+        StepOut,
+        RunToCursor,
+        EvaluateExpression,
+        AddToWatches,
+        ViewBreakpoints,
+        EditBreakpoint,
+        ToggleBreakpointEnabled,
+        MuteBreakpoints,
+        InstallDebugger,
+    ]
+);
+
 /// The action that selects a keymap scheme.
 pub fn keymap_action(preset: ferro_keymap::KeymapPreset) -> Box<dyn Action> {
     use ferro_keymap::KeymapPreset::*;

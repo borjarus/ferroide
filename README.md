@@ -4,13 +4,12 @@ One universal IDE for every popular language — IntelliJ IDEA's ergonomics
 with Zed's speed — written entirely in Rust with a GPU-rendered interface,
 for Linux, Windows and macOS, including weaker computers.
 
-> **Status: Stage 4 of 14.** FerroIDE opens folders from disk: the
-> project tree, Quick Open and Find in Files work on real files (respecting
-> `.gitignore`), changes made by other programs appear immediately, and the
-> window remembers its layout, carets and history. The editor core
-> (`ferro_text`) reads and saves files in any common encoding. Language
-> servers, Git, running and the debugger are still mocks until their stages
-> — see the [plan](docs/FerroIDE_plan.md) and [status](docs/STATUS.md).
+> **Status: Stage 10 of 14.** FerroIDE opens folders from disk with its
+> own editor core, Language Packs and language servers, a persistent
+> project index, terminals, run configurations and test runners, Git, and
+> a debugger on the Debug Adapter Protocol (debugpy, CodeLLDB, lldb-dap,
+> GDB, Delve, js-debug, netcoredbg) — see the
+> [plan](docs/FerroIDE_plan.md) and [status](docs/STATUS.md).
 
 ## Try it
 

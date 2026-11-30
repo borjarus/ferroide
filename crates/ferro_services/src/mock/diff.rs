@@ -125,7 +125,11 @@ pub(crate) fn line_changes(old: &str, new: &str) -> Vec<LineChange> {
                 (true, false) => LineChangeKind::Added,
                 (false, false) => LineChangeKind::Modified,
             };
-            LineChange { lines, kind }
+            LineChange {
+                lines,
+                kind,
+                old_lines: b.old.start as u32..b.old.end as u32,
+            }
         })
         .collect()
 }
@@ -305,15 +309,18 @@ mod tests {
             vec![
                 LineChange {
                     lines: 1..2,
-                    kind: LineChangeKind::Modified
+                    kind: LineChangeKind::Modified,
+                    old_lines: 1..2,
                 },
                 LineChange {
                     lines: 3..4,
-                    kind: LineChangeKind::Added
+                    kind: LineChangeKind::Added,
+                    old_lines: 3..3,
                 },
                 LineChange {
                     lines: 5..5,
-                    kind: LineChangeKind::Deleted
+                    kind: LineChangeKind::Deleted,
+                    old_lines: 4..5,
                 },
             ]
         );

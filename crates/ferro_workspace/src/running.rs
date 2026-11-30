@@ -61,6 +61,25 @@ impl Workspace {
         if !self.ensure_trusted(window, cx) {
             return;
         }
+        if request.debug {
+            // Stage 10: the runnable's configuration under the debugger.
+            match self
+                .services
+                .run
+                .runnable_configuration(&request.path, &request.runnable)
+            {
+                Ok(config) => {
+                    let id = config.id.clone();
+                    self.reload_run_configs(cx);
+                    if let Some(ix) = self.run_configs.iter().position(|c| c.id == id) {
+                        self.selected_run = ix;
+                    }
+                    self.start_debug(config, None, window, cx);
+                }
+                Err(err) => crate::notify_warning(window, cx, format!("{err:#}")),
+            }
+            return;
+        }
         match self
             .services
             .run

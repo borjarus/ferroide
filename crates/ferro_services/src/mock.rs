@@ -1072,7 +1072,11 @@ impl RunService for MockRunService {
         ]
     }
 
-    fn run_runnable(&self, path: &Path, runnable: &crate::Runnable, debug: bool) -> Result<String> {
+    fn runnable_configuration(
+        &self,
+        path: &Path,
+        runnable: &crate::Runnable,
+    ) -> Result<RunConfiguration> {
         let (name, command) = match runnable.kind {
             crate::RunnableKind::Main => ("demo-app".to_string(), "cargo run".to_string()),
             _ => (
@@ -1081,15 +1085,20 @@ impl RunService for MockRunService {
             ),
         };
         let _ = path;
-        let id = format!("temp:{name}");
-        self.add_temporary(RunConfiguration {
-            id: id.clone(),
+        let config = RunConfiguration {
+            id: format!("temp:{name}"),
             name,
             kind: "cargo".into(),
             command,
             temporary: true,
             ..Default::default()
-        });
+        };
+        self.add_temporary(config.clone());
+        Ok(config)
+    }
+
+    fn run_runnable(&self, path: &Path, runnable: &crate::Runnable, debug: bool) -> Result<String> {
+        let id = self.runnable_configuration(path, runnable)?.id;
         self.start(&id, debug)?;
         Ok(id)
     }

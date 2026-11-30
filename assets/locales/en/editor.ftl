@@ -56,3 +56,9 @@ lsp-restarted = Language servers restart on the next request
 lsp-power-save-on = Power save mode: inlay hints, semantic highlighting and code lens are off
 lsp-power-save-off = Power save mode is off
 lsp-no-file = Open a file first
+
+## Debugger (Stage 10)
+editor-breakpoint-condition = Condition: { $condition }
+editor-breakpoint-hit = Hit count: { $count }
+editor-breakpoint-log = Logs: { $message }
+editor-breakpoint-unverified = Not bound to code: { $reason }

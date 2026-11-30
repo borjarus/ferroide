@@ -115,6 +115,20 @@ pub(crate) const VSCODE: &[Binding] = &[
     e("ctrl-alt-k", "ferro::ToggleBookmark"),
     b("ctrl-alt-l", "ferro::NextBookmark"),
     b("ctrl-alt-j", "ferro::PreviousBookmark"),
+    // Version control: VS Code's Go to Next/Previous Change and Revert
+    // Selected Ranges.
+    e("alt-f5", "ferro::NextChange"),
+    e("shift-alt-f5", "ferro::PreviousChange"),
+    e("ctrl-k ctrl-r", "ferro::RevertHunk"),
+    // Stage 9 history views: GitLens' toggle file blame lives under a
+    // chord here, as VS Code has no default.
+    b("ctrl-k ctrl-b", "ferro::AnnotateWithGitBlame"),
+    // Stage 10: VS Code's debugging keys (F5 continues while paused).
+    b("f10", "ferro::StepOver"),
+    b("f11", "ferro::StepInto"),
+    b("shift-f11", "ferro::StepOut"),
+    b("f6", "ferro::Pause"),
+    b("ctrl-f10", "ferro::RunToCursor"),
 ];
 
 pub(crate) const VSCODE_MAC: MacRule = MacRule::CtrlToCmd {
@@ -187,6 +201,14 @@ pub(crate) const JETBRAINS: &[Binding] = &[
     b("ctrl-f2", "ferro::Stop"),
     b("ctrl-shift-f10", "ferro::RunAtCaret"),
     b("ctrl-shift-f9", "ferro::DebugAtCaret"),
+    // Stage 10: debugging
+    b("f8", "ferro::StepOver"),
+    b("f7", "ferro::StepInto"),
+    b("shift-f8", "ferro::StepOut"),
+    b("f9", "ferro::Resume"),
+    b("alt-f9", "ferro::RunToCursor"),
+    b("alt-f8", "ferro::EvaluateExpression"),
+    b("ctrl-shift-f8", "ferro::ViewBreakpoints"),
     b("ctrl-d", "ferro::ShowDiff"),
     // View
     b("ctrl-=", "ferro::ZoomInUi"),
@@ -217,6 +239,17 @@ pub(crate) const JETBRAINS: &[Binding] = &[
     e("f11", "ferro::ToggleBookmark"),
     b("shift-f11", "ferro::ShowBookmarks"),
     b("ctrl-shift-e", "ferro::RecentLocations"),
+    // Version control
+    b("ctrl-k", "ferro::Commit"),
+    b("ctrl-shift-k", "ferro::Push"),
+    b("ctrl-t", "ferro::UpdateProject"),
+    b("ctrl-shift-`", "ferro::ShowBranches"),
+    b("ctrl-alt-z", "ferro::RollbackChanges"),
+    e("ctrl-alt-z", "ferro::RevertHunk"),
+    e("ctrl-alt-shift-down", "ferro::NextChange"),
+    e("ctrl-alt-shift-up", "ferro::PreviousChange"),
+    // Stage 9 history views (IntelliJ has no default for Annotate).
+    b("ctrl-alt-shift-b", "ferro::AnnotateWithGitBlame"),
 ];
 
 pub(crate) const JETBRAINS_MAC: MacRule = MacRule::Explicit(&[
@@ -270,6 +303,13 @@ pub(crate) const JETBRAINS_MAC: MacRule = MacRule::Explicit(&[
     b("cmd-f2", "ferro::Stop"),
     b("ctrl-shift-r", "ferro::RunAtCaret"),
     b("ctrl-shift-d", "ferro::DebugAtCaret"),
+    b("f8", "ferro::StepOver"),
+    b("f7", "ferro::StepInto"),
+    b("shift-f8", "ferro::StepOut"),
+    b("cmd-alt-r", "ferro::Resume"),
+    b("alt-f9", "ferro::RunToCursor"),
+    b("alt-f8", "ferro::EvaluateExpression"),
+    b("cmd-shift-f8", "ferro::ViewBreakpoints"),
     b("cmd-d", "ferro::ShowDiff"),
     b("cmd-=", "ferro::ZoomInUi"),
     b("cmd--", "ferro::ZoomOutUi"),
@@ -288,6 +328,17 @@ pub(crate) const JETBRAINS_MAC: MacRule = MacRule::Explicit(&[
     e("alt-up", "ferro::ExpandSelection"),
     e("alt-down", "ferro::ShrinkSelection"),
     e("ctrl-alt-i", "ferro::AutoIndentLines"),
+    // Version control
+    b("cmd-k", "ferro::Commit"),
+    b("cmd-shift-k", "ferro::Push"),
+    b("cmd-t", "ferro::UpdateProject"),
+    b("ctrl-shift-`", "ferro::ShowBranches"),
+    b("cmd-alt-z", "ferro::RollbackChanges"),
+    e("cmd-alt-z", "ferro::RevertHunk"),
+    e("ctrl-alt-shift-down", "ferro::NextChange"),
+    e("ctrl-alt-shift-up", "ferro::PreviousChange"),
+    // Stage 9 history views
+    b("cmd-alt-shift-b", "ferro::AnnotateWithGitBlame"),
 ]);
 
 // ---------------------------------------------------------------------------
@@ -356,6 +407,17 @@ pub(crate) const ZED: &[Binding] = &[
     e("shift-f12", "ferro::GoToImplementation"),
     e("alt-shift-f12", "ferro::FindUsages"),
     e("ctrl-shift-i", "ferro::FormatDocument"),
+    // Version control: Zed's git::Restore.
+    e("ctrl-k ctrl-r", "ferro::RevertHunk"),
+    // Stage 9 history views
+    b("ctrl-k ctrl-b", "ferro::AnnotateWithGitBlame"),
+    // Stage 10: Zed's debugger keys.
+    b("f5", "ferro::Debug"),
+    b("shift-f5", "ferro::Stop"),
+    b("f10", "ferro::StepOver"),
+    b("f11", "ferro::StepInto"),
+    b("shift-f11", "ferro::StepOut"),
+    b("f6", "ferro::Pause"),
 ];
 
 pub(crate) const ZED_MAC: MacRule = MacRule::CtrlToCmd {
@@ -471,6 +533,21 @@ pub(crate) const EMACS: &[Binding] = &[
     e("ctrl-=", "ferro::ExpandSelection"),
     e("ctrl-alt-\\", "ferro::AutoIndentLines"),
     e("alt-.", "ferro::GoToDefinition"),
+    // Version control: vc-next-action and diff-hl's hunk commands.
+    b("ctrl-x v v", "ferro::Commit"),
+    e("ctrl-x v ]", "ferro::NextChange"),
+    e("ctrl-x v [", "ferro::PreviousChange"),
+    e("ctrl-x v n", "ferro::RevertHunk"),
+    // Stage 9 history views: vc-annotate and vc-print-log.
+    b("ctrl-x v g", "ferro::AnnotateWithGitBlame"),
+    b("ctrl-x v l", "ferro::ShowFileHistory"),
+    // Stage 10: GUD's `C-x C-a` prefix.
+    b("ctrl-x ctrl-a ctrl-n", "ferro::StepOver"),
+    b("ctrl-x ctrl-a ctrl-s", "ferro::StepInto"),
+    b("ctrl-x ctrl-a ctrl-f", "ferro::StepOut"),
+    b("ctrl-x ctrl-a ctrl-r", "ferro::Resume"),
+    b("ctrl-x ctrl-a ctrl-u", "ferro::RunToCursor"),
+    b("ctrl-x ctrl-a ctrl-p", "ferro::EvaluateExpression"),
 ];
 
 pub(crate) const EMACS_MAC: MacRule = MacRule::Same;

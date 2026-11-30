@@ -991,6 +991,15 @@ impl ProjectTree {
                 let path = entry.path.clone();
                 Box::new(move |tree, _, cx| tree.copy_path(&path, true, cx))
             }));
+        // Stage 9: file history.
+        if !entry.is_dir() {
+            menu = menu.separator().menu(
+                tr("action-show-file-history"),
+                Box::new(crate::vcs::history::ShowFileHistoryFor {
+                    path: entry.path.clone(),
+                }),
+            );
+        }
         if changed {
             menu = menu.separator().menu(
                 tr("action-show-diff"),

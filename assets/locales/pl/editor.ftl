@@ -61,3 +61,9 @@ lsp-restarted = Serwery języka uruchomią się ponownie przy następnym żądan
 lsp-power-save-on = Tryb oszczędzania energii: podpowiedzi typów, podświetlanie semantyczne i code lens są wyłączone
 lsp-power-save-off = Tryb oszczędzania energii jest wyłączony
 lsp-no-file = Najpierw otwórz plik
+
+## Debuger (etap 10)
+editor-breakpoint-condition = Warunek: { $condition }
+editor-breakpoint-hit = Liczba trafień: { $count }
+editor-breakpoint-log = Loguje: { $message }
+editor-breakpoint-unverified = Niepowiązany z kodem: { $reason }

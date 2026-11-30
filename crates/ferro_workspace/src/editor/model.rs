@@ -280,10 +280,12 @@ mod tests {
             LineChange {
                 lines: 1..3,
                 kind: LineChangeKind::Modified,
+                old_lines: 1..2,
             },
             LineChange {
                 lines: 0..0,
                 kind: LineChangeKind::Deleted,
+                old_lines: 0..1,
             },
         ];
         let ranges = gutter_ranges(&changes, text);

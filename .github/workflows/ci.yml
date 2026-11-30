@@ -94,6 +94,29 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo test -p ferro_lsp --test real_servers -- --ignored --test-threads 1
 
+  debuggers:
+    # Stage 10 DoD: debugging against real debug adapters.
+    name: Debug adapters (ubuntu-24.04)
+    runs-on: ubuntu-24.04
+    env:
+      FERRO_DAP_INSTALL_DIR: ${{ github.workspace }}/.debuggers
+      FERRO_DAP_REQUIRE: debugpy
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.99"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install the adapters (FerroIDE's installer layout)
+        run: |
+          python -m venv "$FERRO_DAP_INSTALL_DIR/debugpy/venv"
+          "$FERRO_DAP_INSTALL_DIR/debugpy/venv/bin/pip" install debugpy
+          echo "FERRO_DAP_PYTHON=$FERRO_DAP_INSTALL_DIR/debugpy/venv/bin/python" >> "$GITHUB_ENV"
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test -p ferro_dap --test real_adapters -- --test-threads 1
+
   perf:
     name: Performance spikes (${{ matrix.os }})
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'

@@ -67,6 +67,40 @@ pub struct Settings {
     pub lsp: LspSettings,
     pub search: SearchSettings,
     pub terminal: TerminalSettings,
+    pub debugger: DebuggerSettings,
+}
+
+/// `[debugger]`: debugging (Stage 10).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(default)]
+pub struct DebuggerSettings {
+    /// Show variable values at the end of lines while paused.
+    pub inline_values: bool,
+    /// Evaluate the expression under the mouse while paused.
+    pub hover_values: bool,
+    /// Debug adapters by id (`debugpy`, `codelldb`, `lldb-dap`, `gdb`,
+    /// `js-debug`, `delve`, `netcoredbg`, or a new id of your own): the
+    /// command to start instead of the one FerroIDE finds. An argument
+    /// `{port}` makes FerroIDE connect to that local port.
+    pub adapters: std::collections::BTreeMap<String, DebugAdapterSettings>,
+}
+
+impl Default for DebuggerSettings {
+    fn default() -> Self {
+        Self {
+            inline_values: true,
+            hover_values: true,
+            adapters: Default::default(),
+        }
+    }
+}
+
+/// `[debugger.adapters.<id>]`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(default)]
+pub struct DebugAdapterSettings {
+    pub command: String,
+    pub args: Vec<String>,
 }
 
 /// `[terminal]`: the Terminal tool window (Stage 8).
@@ -251,6 +285,7 @@ impl Default for Settings {
             lsp: LspSettings::default(),
             search: SearchSettings::default(),
             terminal: TerminalSettings::default(),
+            debugger: DebuggerSettings::default(),
         }
     }
 }

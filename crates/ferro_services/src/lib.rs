@@ -22,11 +22,13 @@ pub mod links;
 pub mod mock;
 pub mod search;
 pub mod terminal;
+pub mod vcs;
 
 pub use debug::*;
 pub use language::*;
 pub use search::*;
 pub use terminal::*;
+pub use vcs::*;
 
 pub type Result<T> = anyhow::Result<T>;
 
@@ -119,134 +121,6 @@ pub trait RecentProjectsService: Send + Sync + 'static {
 }
 
 // ---------------------------------------------------------------------------
-// Version control
-// ---------------------------------------------------------------------------
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Branch {
-    pub name: String,
-    pub is_remote: bool,
-    /// Commits ahead/behind its upstream.
-    pub ahead: u32,
-    pub behind: u32,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum ChangeKind {
-    Modified,
-    Added,
-    Deleted,
-    Renamed,
-    Untracked,
-    Conflicted,
-}
-
-impl ChangeKind {
-    /// The one-letter code git and IntelliJ show.
-    pub fn letter(self) -> &'static str {
-        match self {
-            ChangeKind::Modified => "M",
-            ChangeKind::Added => "A",
-            ChangeKind::Deleted => "D",
-            ChangeKind::Renamed => "R",
-            ChangeKind::Untracked => "U",
-            ChangeKind::Conflicted => "C",
-        }
-    }
-}
-
-/// A changed file in the working tree.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FileChange {
-    pub path: PathBuf,
-    /// Relative to the repository root, `/`-separated.
-    pub relative: String,
-    pub kind: ChangeKind,
-    /// The changelist it belongs to (IntelliJ), e.g. `Changes`.
-    pub changelist: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Commit {
-    /// Full hash; views show the first 7–8 characters.
-    pub id: String,
-    /// Parent ids, first parent first. Two or more for a merge.
-    pub parents: Vec<String>,
-    pub author: String,
-    /// Seconds since the Unix epoch.
-    pub timestamp: i64,
-    /// First line.
-    pub subject: String,
-    pub body: String,
-    /// Branch and tag names pointing at it.
-    pub refs: Vec<String>,
-    /// Relative paths of the files it changed.
-    pub files: Vec<String>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum LineChangeKind {
-    Added,
-    Modified,
-    /// Lines were deleted just above `lines.start`.
-    Deleted,
-}
-
-/// A changed range of the working copy against `HEAD`, for the gutter.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LineChange {
-    /// 0-based, half-open. Empty for deletions.
-    pub lines: std::ops::Range<u32>,
-    pub kind: LineChangeKind,
-}
-
-/// The two sides of a change.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FileDiff {
-    pub relative: String,
-    pub old_text: String,
-    pub new_text: String,
-    /// The same change as a unified patch (`diff --git` format).
-    pub patch: String,
-}
-
-/// A file with a merge conflict: the common base and both sides.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MergeConflict {
-    pub path: PathBuf,
-    pub relative: String,
-    pub base: String,
-    /// Our side (the current branch).
-    pub ours: String,
-    /// Their side (the branch being merged).
-    pub theirs: String,
-    pub ours_label: String,
-    pub theirs_label: String,
-}
-
-pub trait VcsService: Send + Sync + 'static {
-    fn current_branch(&self) -> BoxFuture<'static, Result<Branch>>;
-    fn branches(&self) -> BoxFuture<'static, Result<Vec<Branch>>>;
-    fn checkout(&self, name: &str) -> BoxFuture<'static, Result<()>>;
-    /// Uncommitted changes.
-    fn changes(&self) -> BoxFuture<'static, Result<Vec<FileChange>>>;
-    /// Commits reachable from all branches, newest first.
-    fn log(&self, limit: usize) -> BoxFuture<'static, Result<Vec<Commit>>>;
-    /// The working copy of `path` against `HEAD`.
-    fn diff(&self, path: &Path) -> BoxFuture<'static, Result<FileDiff>>;
-    /// Changed line ranges of `text` (the editor's current text) against
-    /// `HEAD`. Synchronous, for the gutter.
-    fn line_changes(&self, path: &Path, text: &str) -> Vec<LineChange>;
-    fn conflicts(&self) -> BoxFuture<'static, Result<Vec<MergeConflict>>>;
-    /// Mark the conflicts of `path` resolved, with `text` as the merged file.
-    fn resolve_conflict(&self, path: &Path, text: &str) -> BoxFuture<'static, Result<()>>;
-    /// Commit the given files; returns the new commit id.
-    fn commit(&self, message: &str, paths: &[PathBuf]) -> BoxFuture<'static, Result<String>>;
-    /// Clone `url` into `directory`; returns the project root.
-    fn clone_repository(&self, url: &str, directory: &Path) -> BoxFuture<'static, Result<PathBuf>>;
-}
-
-// ---------------------------------------------------------------------------
 // Run configurations
 // ---------------------------------------------------------------------------
 
@@ -274,6 +148,23 @@ pub struct RunConfiguration {
     /// Created by a ▶ icon or a build tool task: listed, but not stored in
     /// `.ferroide/run/` until saved from the editor.
     pub temporary: bool,
+    /// How Debug runs this configuration (Stage 10).
+    pub debug: DebugSettings,
+}
+
+/// The debugger side of a run configuration. Everything empty means
+/// "launch the command under the language's default debug adapter".
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct DebugSettings {
+    /// A debug adapter id (`debugpy`, `codelldb`, `lldb-dap`, `gdb`,
+    /// `js-debug`, `delve`, `netcoredbg`, …); empty picks one from the
+    /// configuration's kind and command.
+    pub adapter: String,
+    /// Attach to a running process instead of launching the command.
+    pub attach: bool,
+    /// A JSON object merged over the launch (or attach) arguments sent to
+    /// the adapter, as in a VS Code `launch.json` entry. Empty is none.
+    pub arguments: String,
 }
 
 impl RunConfiguration {
@@ -419,6 +310,13 @@ pub trait RunService: Send + Sync + 'static {
     /// tool and language found in the project.
     fn templates(&self) -> Vec<RunConfiguration> {
         Vec::new()
+    }
+    /// The temporary configuration for the ▶ runnable at `runnable.line`
+    /// of `path`, added to the list without starting it (Debug starts it
+    /// through the debugger).
+    fn runnable_configuration(&self, path: &Path, runnable: &Runnable) -> Result<RunConfiguration> {
+        let _ = (path, runnable);
+        anyhow::bail!("running from the editor is not supported here")
     }
     /// Run (or debug) the ▶ runnable at `runnable.line` of `path` as a
     /// temporary configuration; returns its id.

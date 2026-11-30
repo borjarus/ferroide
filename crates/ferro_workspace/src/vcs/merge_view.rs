@@ -13,7 +13,8 @@ use ferro_ui::{FerroIcon, components, tr, tr_args};
 use gpui_kit::{
     AnyElement, App, AppContext as _, Context, Entity, EntityId, EventEmitter, FocusHandle,
     Focusable, Hsla, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _,
-    Render, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _, Window,
+    Render, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription,
+    WeakEntity, Window,
     component::{
         ActiveTheme as _, Disableable as _, Icon, Selectable as _, Sizable as _, WindowExt as _,
         button::{Button, ButtonVariants as _},
@@ -76,6 +77,7 @@ pub struct MergePanel {
     error: Option<SharedString>,
     scrolls: [ScrollHandle; 4],
     focus_handle: FocusHandle,
+    _subscriptions: Vec<Subscription>,
 }
 
 impl MergePanel {
@@ -92,7 +94,16 @@ impl MergePanel {
                 error: None,
                 scrolls: Default::default(),
                 focus_handle: cx.focus_handle(),
+                _subscriptions: Vec::new(),
             };
+            // Resolved elsewhere (Accept Yours / Theirs in Resolve
+            // Conflicts): the tab says so instead of offering stale chunks.
+            this._subscriptions
+                .push(
+                    cx.observe_global::<crate::vcs::VcsGeneration>(|this: &mut Self, cx| {
+                        this.check_still_conflicted(cx)
+                    }),
+                );
             this.reload(cx);
             this
         })
@@ -135,6 +146,28 @@ impl MergePanel {
 
     pub fn path(&self) -> &Path {
         &self.path
+    }
+
+    /// Show "no conflicts" once the file was resolved outside this tab.
+    fn check_still_conflicted(&mut self, cx: &mut Context<Self>) {
+        if self.applied || !matches!(self.content, Content::Loaded(_)) {
+            return;
+        }
+        let task = cx.background_spawn(self.services.vcs.conflicts());
+        let path = self.path.clone();
+        cx.spawn(async move |this, cx| {
+            let Ok(conflicts) = task.await else { return };
+            if conflicts.iter().any(|c| c.path == path) {
+                return;
+            }
+            let _ = this.update(cx, |this, cx| {
+                if !this.applied {
+                    this.content = Content::NoConflict;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
     }
 
     pub fn model(&self) -> Option<&MergeModel> {
@@ -228,6 +261,7 @@ impl MergePanel {
                             cx,
                         );
                         repository_changed(cx);
+                        offer_continue(this.services.clone(), window, cx);
                     }
                     Err(err) => this.error = Some(err.to_string().into()),
                 }
@@ -681,4 +715,305 @@ impl Render for MergePanel {
             .bg(background)
             .child(body)
     }
+}
+
+// ---------------------------------------------------------------------------
+// Stage 9: Resolve Conflicts dialog
+// ---------------------------------------------------------------------------
+
+/// After the last conflict of a stopped merge / rebase was resolved, say
+/// that it can continue now.
+fn offer_continue(services: Services, window: &mut Window, cx: &mut App) {
+    let conflicts = services.vcs.conflicts();
+    let state = services.vcs.repository_state();
+    window
+        .spawn(cx, async move |cx| {
+            let (Ok(conflicts), Ok(state)) = (conflicts.await, state.await) else {
+                return;
+            };
+            if conflicts.is_empty() && state != ferro_services::RepositoryState::Clean {
+                let _ = cx.update(|window, cx| {
+                    crate::vcs::operations::notify(
+                        ferro_services::NotificationLevel::Info,
+                        tr("vcs-conflicts-all-resolved"),
+                        window,
+                        cx,
+                    )
+                });
+            }
+        })
+        .detach();
+}
+
+/// The conflicted files of a stopped merge / rebase, each with Accept
+/// Yours, Accept Theirs and Merge…; once none is left, Continue.
+pub struct ConflictsDialog {
+    workspace: WeakEntity<Workspace>,
+    services: Services,
+    conflicts: Option<Vec<ferro_services::MergeConflict>>,
+    state: ferro_services::RepositoryState,
+    busy: bool,
+    error: Option<SharedString>,
+    focus_handle: FocusHandle,
+    _subscriptions: Vec<Subscription>,
+}
+
+impl ConflictsDialog {
+    fn new(workspace: WeakEntity<Workspace>, services: Services, cx: &mut Context<Self>) -> Self {
+        let mut this = Self {
+            workspace,
+            services,
+            conflicts: None,
+            state: Default::default(),
+            busy: false,
+            error: None,
+            focus_handle: cx.focus_handle(),
+            _subscriptions: vec![
+                cx.observe_global::<crate::vcs::VcsGeneration>(|this, cx| this.reload(cx)),
+            ],
+        };
+        this.reload(cx);
+        this
+    }
+
+    pub fn reload(&mut self, cx: &mut Context<Self>) {
+        let conflicts = cx.background_spawn(self.services.vcs.conflicts());
+        let state = cx.background_spawn(self.services.vcs.repository_state());
+        cx.spawn(async move |this, cx| {
+            let conflicts = conflicts.await;
+            let state = state.await.unwrap_or_default();
+            let _ = this.update(cx, |this, cx| {
+                match conflicts {
+                    Ok(conflicts) => this.conflicts = Some(conflicts),
+                    Err(err) => this.error = Some(err.to_string().into()),
+                }
+                this.state = state;
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// The conflicted files, once loaded.
+    pub fn conflicts(&self) -> Option<&[ferro_services::MergeConflict]> {
+        self.conflicts.as_deref()
+    }
+
+    /// Nothing is left to resolve and an operation waits to continue.
+    pub fn can_continue(&self) -> bool {
+        self.conflicts.as_ref().is_some_and(Vec::is_empty)
+            && self.state != ferro_services::RepositoryState::Clean
+    }
+
+    /// Resolve `path` with one side as a whole.
+    pub fn accept(&mut self, path: &Path, ours: bool, cx: &mut Context<Self>) {
+        let Some(conflict) = self
+            .conflicts
+            .as_ref()
+            .and_then(|c| c.iter().find(|c| c.path == path))
+        else {
+            return;
+        };
+        let text = if ours {
+            conflict.ours.clone()
+        } else {
+            conflict.theirs.clone()
+        };
+        let task = cx.background_spawn(self.services.vcs.resolve_conflict(path, &text));
+        let path = path.to_path_buf();
+        self.busy = true;
+        self.error = None;
+        cx.spawn(async move |this, cx| {
+            let result = task.await;
+            let _ = this.update(cx, |this, cx| {
+                this.busy = false;
+                match result {
+                    Ok(()) => {
+                        if let Some(conflicts) = &mut this.conflicts {
+                            conflicts.retain(|c| c.path != path);
+                        }
+                        repository_changed(cx);
+                    }
+                    Err(err) => this.error = Some(err.to_string().into()),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    /// Open the 3-way merge view of `path` (closes the dialog).
+    pub fn merge(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
+        let path = path.to_path_buf();
+        window.close_dialog(cx);
+        let _ = self
+            .workspace
+            .update(cx, |ws, cx| open(ws, Some(path), window, cx));
+    }
+
+    /// Continue the stopped operation (closes the dialog).
+    pub fn continue_operation(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        window.close_dialog(cx);
+        let _ = self.workspace.update(cx, |ws, cx| {
+            crate::vcs::operations::continue_operation(ws, window, cx)
+        });
+    }
+}
+
+impl Focusable for ConflictsDialog {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus_handle.clone()
+    }
+}
+
+impl Render for ConflictsDialog {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme();
+        let (muted, border, danger, success) = (
+            theme.muted_foreground,
+            theme.border,
+            theme.danger,
+            theme.success,
+        );
+        let can_continue = self.can_continue();
+        let body: AnyElement = match &self.conflicts {
+            None => h_flex()
+                .gap_2()
+                .text_sm()
+                .text_color(muted)
+                .child(Spinner::new().small())
+                .child(tr("vcs-merge-loading"))
+                .into_any_element(),
+            Some(conflicts) if conflicts.is_empty() => h_flex()
+                .gap_2()
+                .text_sm()
+                .child(Icon::from(FerroIcon::Ok).small().text_color(success))
+                .child(if can_continue {
+                    tr("vcs-conflicts-all-resolved")
+                } else {
+                    tr("vcs-merge-no-conflicts")
+                })
+                .into_any_element(),
+            Some(conflicts) => {
+                let rows: Vec<AnyElement> = conflicts
+                    .iter()
+                    .enumerate()
+                    .map(|(ix, conflict)| {
+                        let (yours, theirs, merge) = (
+                            conflict.path.clone(),
+                            conflict.path.clone(),
+                            conflict.path.clone(),
+                        );
+                        h_flex()
+                            .id(("vcs-conflict-row", ix))
+                            .gap_1()
+                            .px_2()
+                            .py_1()
+                            .text_sm()
+                            .child(
+                                Icon::from(FerroIcon::for_file(&conflict.relative))
+                                    .small()
+                                    .text_color(muted),
+                            )
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .truncate()
+                                    .child(conflict.relative.clone()),
+                            )
+                            .child(
+                                Button::new(("vcs-accept-yours", ix))
+                                    .xsmall()
+                                    .label(tr("vcs-accept-yours"))
+                                    .disabled(self.busy)
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.accept(&yours, true, cx)
+                                    })),
+                            )
+                            .child(
+                                Button::new(("vcs-accept-theirs", ix))
+                                    .xsmall()
+                                    .label(tr("vcs-accept-theirs"))
+                                    .disabled(self.busy)
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.accept(&theirs, false, cx)
+                                    })),
+                            )
+                            .child(
+                                Button::new(("vcs-merge-file", ix))
+                                    .xsmall()
+                                    .primary()
+                                    .label(tr("vcs-merge-file"))
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        this.merge(&merge, window, cx)
+                                    })),
+                            )
+                            .into_any_element()
+                    })
+                    .collect();
+                v_flex()
+                    .id("vcs-conflict-list")
+                    .max_h(px(320.))
+                    .overflow_y_scroll()
+                    .border_1()
+                    .border_color(border)
+                    .rounded_md()
+                    .children(rows)
+                    .into_any_element()
+            }
+        };
+        v_flex()
+            .id("vcs-conflicts-dialog")
+            .track_focus(&self.focus_handle)
+            .gap_3()
+            .child(body)
+            .when_some(self.error.clone(), |el, err| {
+                el.child(div().text_xs().text_color(danger).child(err))
+            })
+            .child(
+                h_flex()
+                    .gap_2()
+                    .justify_end()
+                    .child(
+                        Button::new("vcs-conflicts-close")
+                            .small()
+                            .label(tr("vcs-close"))
+                            .on_click(|_, window, cx| window.close_dialog(cx)),
+                    )
+                    .when(can_continue, |el| {
+                        el.child(
+                            Button::new("vcs-conflicts-continue")
+                                .small()
+                                .primary()
+                                .label(tr("vcs-continue"))
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.continue_operation(window, cx)
+                                })),
+                        )
+                    }),
+            )
+    }
+}
+
+/// Resolve Conflicts…: the dialog listing every conflicted file.
+pub fn show_conflicts(
+    workspace: &mut Workspace,
+    window: &mut Window,
+    cx: &mut Context<Workspace>,
+) -> Entity<ConflictsDialog> {
+    let weak = cx.entity().downgrade();
+    let services = workspace.services.clone();
+    let view = cx.new(|cx| ConflictsDialog::new(weak, services, cx));
+    let content = view.clone();
+    window.open_dialog(cx, move |dialog, _, _| {
+        dialog
+            .title(tr("action-resolve-conflicts"))
+            .w(px(620.))
+            .child(content.clone())
+    });
+    let handle = view.read(cx).focus_handle.clone();
+    handle.focus(window, cx);
+    view
 }

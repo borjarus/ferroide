@@ -23,7 +23,9 @@ use gpui_kit::{
         },
         notification::Notification,
     },
-    div, px,
+    div,
+    prelude::FluentBuilder as _,
+    px,
 };
 
 use crate::{
@@ -163,6 +165,10 @@ pub struct Workspace {
     problems_refresh: Task<()>,
     /// The last list of locations shown (tests read it).
     pub(crate) locations: Option<gpui_kit::WeakEntity<crate::locations::LocationsView>>,
+    /// Stage 9: repository state, running operations, refresh debouncing.
+    pub(crate) vcs: crate::vcs::operations::VcsState,
+    /// Stage 10: the execution point the editor was last brought to.
+    pub(crate) debug_location: Option<(PathBuf, u32, Option<u64>)>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -220,6 +226,8 @@ impl Workspace {
             save_task: None,
             problems_refresh: Task::ready(()),
             locations: None,
+            vcs: Default::default(),
+            debug_location: None,
             _subscriptions: subscriptions,
         };
 
@@ -232,6 +240,7 @@ impl Workspace {
         }
         this.watch_project(cx);
         this.start_service_feeds(cx);
+        crate::debugging::start(&mut this, window, cx);
         this.focus_handle.focus(window, cx);
         this
     }
@@ -271,6 +280,7 @@ impl Workspace {
             ProjectEvent::Added(path)
             | ProjectEvent::Changed(path)
             | ProjectEvent::Removed(path) => {
+                crate::vcs::operations::project_file_changed(self, path, cx);
                 let root = self
                     .services
                     .project
@@ -1348,19 +1358,9 @@ impl Workspace {
     // -----------------------------------------------------------------------
 
     fn start_service_feeds(&mut self, cx: &mut Context<Self>) {
-        // Branch and branch list.
-        let current = cx.background_spawn(self.services.vcs.current_branch());
-        let all = cx.background_spawn(self.services.vcs.branches());
-        cx.spawn(async move |this, cx| {
-            let current = current.await.ok();
-            let all = all.await.unwrap_or_default();
-            let _ = this.update(cx, |this, cx| {
-                this.status.branch = current;
-                this.status.branches = all;
-                cx.notify();
-            });
-        })
-        .detach();
+        // Branch, branch list and repository state, reloaded on every
+        // repository change (Stage 9).
+        crate::vcs::operations::start(self, cx);
 
         // Run state.
         let events = self.services.run.subscribe();
@@ -1438,22 +1438,6 @@ impl Workspace {
         .detach();
     }
 
-    pub(crate) fn checkout_branch(&mut self, name: String, cx: &mut Context<Self>) {
-        let checkout = cx.background_spawn(self.services.vcs.checkout(&name));
-        let current = self.services.vcs.clone();
-        cx.spawn(async move |this, cx| {
-            let result = checkout.await;
-            let branch = cx.background_spawn(current.current_branch()).await.ok();
-            let _ = this.update(cx, |this, cx| {
-                if result.is_ok() {
-                    this.status.branch = branch;
-                }
-                cx.notify();
-            });
-        })
-        .detach();
-    }
-
     pub(crate) fn start_run(&mut self, debug: bool, window: &mut Window, cx: &mut Context<Self>) {
         if !crate::projects::is_trusted(&self.services, cx) {
             window.push_notification(
@@ -1465,6 +1449,11 @@ impl Workspace {
         let Some(config) = self.run_configs.get(self.selected_run).cloned() else {
             return;
         };
+        if debug {
+            // Stage 10: through the debugger.
+            self.start_debug(config, None, window, cx);
+            return;
+        }
         match self.services.run.start(&config.id, debug) {
             Ok(()) => {
                 let kind = if debug {
@@ -1837,8 +1826,9 @@ impl Render for Workspace {
                 }
             }))
             .on_action(cx.listener(|this, _: &ResolveConflicts, window, cx| {
-                crate::vcs::merge_view::open(this, None, window, cx)
+                crate::vcs::merge_view::show_conflicts(this, window, cx);
             }))
+            .map(|root| crate::vcs::operations::bind_actions(root, cx))
             .on_action(cx.listener(|this, request: &OpenLocation, window, cx| {
                 this.open_location(request, window, cx)
             }))
@@ -2091,8 +2081,8 @@ impl Render for Workspace {
                 cx.notify();
             }))
             .on_action(cx.listener(|this, _: &Run, window, cx| this.start_run(false, window, cx)))
-            .on_action(cx.listener(|this, _: &Debug, window, cx| this.start_run(true, window, cx)))
-            .on_action(cx.listener(|this, _: &Stop, _, cx| this.stop_run(cx)))
+            .on_action(cx.listener(|this, _: &Debug, window, cx| this.debug_or_resume(window, cx)))
+            .on_action(cx.listener(|this, _: &Stop, _, cx| this.stop_any(cx)))
             .on_action(
                 cx.listener(|this, _: &RunAtCaret, window, cx| {
                     this.run_at_caret(false, window, cx)
@@ -2112,6 +2102,10 @@ impl Render for Workspace {
             .on_action(cx.listener(|this, request: &RunBuildTask, window, cx| {
                 this.run_build_task(request, window, cx)
             }))
+            // Stage 9: log, annotate, file history, stash & shelf, local history.
+            .map(|root| crate::vcs::history::register_workspace_actions(root, cx))
+            // Stage 10: debugging.
+            .map(|root| crate::debugging::register_workspace_actions(root, cx))
             .size_full()
             .flex()
             .flex_col()
@@ -2119,6 +2113,7 @@ impl Render for Workspace {
             .text_color(fg)
             .child(self.render_title_bar(window, cx))
             .children(crate::projects::render_trust_bar(self, cx))
+            .children(crate::vcs::operations::render_state_bar(self, cx))
             .child(
                 div()
                     .flex_1()

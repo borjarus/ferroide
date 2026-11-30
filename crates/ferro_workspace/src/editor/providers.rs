@@ -149,11 +149,29 @@ pub fn code_actions(fixes: &[QuickFix]) -> Vec<CodeAction> {
 pub struct LanguageProviders {
     pub path: PathBuf,
     pub language: Arc<dyn LanguageService>,
+    /// While paused, hovers show the value of the expression (Stage 10).
+    pub debug: Option<Arc<dyn ferro_services::DebugService>>,
 }
 
 impl LanguageProviders {
     pub fn new(path: PathBuf, language: Arc<dyn LanguageService>) -> Rc<Self> {
-        Rc::new(Self { path, language })
+        Rc::new(Self {
+            path,
+            language,
+            debug: None,
+        })
+    }
+
+    pub fn with_debug(
+        path: PathBuf,
+        language: Arc<dyn LanguageService>,
+        debug: Arc<dyn ferro_services::DebugService>,
+    ) -> Rc<Self> {
+        Rc::new(Self {
+            path,
+            language,
+            debug: Some(debug),
+        })
     }
 }
 
@@ -207,8 +225,48 @@ impl HoverProvider for LanguageProviders {
         cx: &mut App,
     ) -> Task<Result<Option<Hover>>> {
         let pos = from_lsp_pos(text.offset_to_position(offset));
-        let request = self.language.hover(&self.path, &text.to_string(), pos);
-        cx.background_spawn(async move { Ok(request.await?.as_ref().map(hover)) })
+        let content = text.to_string();
+        let value = self
+            .debug
+            .as_ref()
+            .filter(|_| {
+                crate::app_state::AppState::settings(cx)
+                    .debugger
+                    .hover_values
+            })
+            .and_then(|debug| super::debug::hover_value(debug, &content, pos));
+        let request = self.language.hover(&self.path, &content, pos);
+        cx.background_spawn(async move {
+            let value = match value {
+                Some(value) => value.await,
+                None => None,
+            };
+            let info = request.await.ok().flatten();
+            Ok(match (value, info) {
+                (Some(value), Some(info)) => {
+                    let mut hover = hover(&info);
+                    if let HoverContents::Markup(markup) = &mut hover.contents {
+                        markup.value = format!(
+                            "{value}
+
+---
+
+{}",
+                            markup.value
+                        );
+                    }
+                    Some(hover)
+                }
+                (Some(value), None) => Some(Hover {
+                    contents: HoverContents::Markup(MarkupContent {
+                        kind: MarkupKind::Markdown,
+                        value,
+                    }),
+                    range: None,
+                }),
+                (None, info) => info.as_ref().map(hover),
+            })
+        })
     }
 }
 

@@ -7,12 +7,12 @@
 //! scroll offset, caret bounds) of the previous frame; the state notifies
 //! on scroll, which re-renders the panel.
 
-use ferro_services::{RunnableKind, TextPos};
+use ferro_services::{BreakpointStatus, RunnableKind, TextPos};
 use ferro_ui::{FerroIcon, tr, tr_args};
 use gpui_kit::{
     Anchor, AnyElement, Context, Entity, InteractiveElement as _, IntoElement, KeyDownEvent,
-    ParentElement as _, Pixels, SharedString, StatefulInteractiveElement as _, Styled as _, Window,
-    anchored,
+    MouseButton, MouseDownEvent, ParentElement as _, Pixels, SharedString,
+    StatefulInteractiveElement as _, Styled as _, Window, anchored,
     component::{
         ActiveTheme as _, Icon, Selectable as _, Sizable as _,
         button::{Button, ButtonVariants as _},
@@ -73,9 +73,24 @@ impl EditorPanel {
             .h_full()
             .overflow_hidden()
             .child(editor);
+        // Stage 10: the execution point's line, under the hints.
+        stack = stack.children(self.render_execution_line(&visible, row_top, line_height, cx));
         if settings.inlay_hints && !settings.soft_wrap {
             stack = stack.children(self.render_hints(state, &visible, row_top, scroll, cx));
         }
+        if !settings.soft_wrap {
+            stack = stack.children(self.render_inline_values(&visible, row_top, scroll, cx));
+        }
+        stack = stack.children(crate::vcs::annotate::inline_blame(
+            &self.path,
+            &self.services,
+            state,
+            self.char_width.zip(self.text_left),
+            &self.analysis.line_hints,
+            row_top,
+            scroll,
+            cx,
+        )); // Stage 9: inline blame
         if settings.sticky_lines && first_visible > 0 {
             stack = stack.child(self.render_sticky(state, first_visible, line_height, window, cx));
         }
@@ -85,6 +100,7 @@ impl EditorPanel {
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
                 if event.keystroke.key == "escape" {
                     this.close_signature(cx);
+                    this.close_change_popup(cx);
                 }
             }))
             .children(self.render_notice_bars(cx))
@@ -93,6 +109,15 @@ impl EditorPanel {
                 h_flex()
                     .flex_1()
                     .min_h_0()
+                    .children(crate::vcs::annotate::blame_column(
+                        &self.path,
+                        &self.services,
+                        state,
+                        &visible,
+                        row_top,
+                        line_height,
+                        cx,
+                    )) // Stage 9: Annotate
                     .child(self.render_glyph_margin(&visible, row_top, line_height, cx))
                     .child(stack),
             )
@@ -416,8 +441,16 @@ impl EditorPanel {
             cx,
         );
         let theme = cx.theme();
-        let (danger, success, hover, info) =
-            (theme.danger, theme.success, theme.list_hover, theme.info);
+        let (danger, success, hover, info, warning, muted) = (
+            theme.danger,
+            theme.success,
+            theme.list_hover,
+            theme.info,
+            theme.warning,
+            theme.muted_foreground,
+        );
+        let breakpoints_muted = self.services.debug.breakpoints_muted();
+        let execution = self.debug.execution;
         let mut margin = div()
             .id("editor-glyph-margin")
             .relative()
@@ -427,11 +460,7 @@ impl EditorPanel {
             .overflow_hidden()
             .bg(theme.background);
         for line in visible.start as u32..visible.end as u32 {
-            let breakpoint = self
-                .breakpoints
-                .iter()
-                .find(|b| b.line == line)
-                .map(|b| b.enabled);
+            let breakpoint = self.breakpoints.iter().find(|b| b.line == line).cloned();
             let runnable = self.analysis.runnables.iter().find(|r| r.line == line);
             let bookmarked = bookmarks.contains(&line);
             let mut row = h_flex()
@@ -444,6 +473,20 @@ impl EditorPanel {
                 .cursor_pointer()
                 .hover(|el| el.bg(hover))
                 .on_click(cx.listener(move |this, _, _, cx| this.toggle_breakpoint(line, cx)))
+                // Right click: the breakpoint's properties (adds one).
+                .on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(move |this, _: &MouseDownEvent, window, cx| {
+                        cx.stop_propagation();
+                        crate::dialogs::breakpoint::show(
+                            this.services.clone(),
+                            this.path.clone(),
+                            line,
+                            window,
+                            cx,
+                        );
+                    }),
+                )
                 // A bookmark: a bar along the margin's left edge.
                 .when(bookmarked, |el| {
                     el.child(
@@ -457,18 +500,66 @@ impl EditorPanel {
                             .bg(info),
                     )
                 })
-                .child(div().w(px(16.)).flex().justify_center().when_some(
-                    breakpoint,
-                    |el, enabled| {
-                        el.child(
-                            div()
-                                .size(px(10.))
-                                .rounded_full()
-                                .when(enabled, |el| el.bg(danger))
-                                .when(!enabled, |el| el.border_1().border_color(danger)),
-                        )
-                    },
-                ));
+                .child(
+                    div()
+                        .w(px(16.))
+                        .h_full()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .relative()
+                        .when_some(breakpoint, |el, bp| {
+                            // Logpoints are squares, conditional breakpoints
+                            // get a ring; disabled ones are hollow, unbound
+                            // and muted ones grey.
+                            let color = if breakpoints_muted
+                                || matches!(bp.status, BreakpointStatus::Unverified(_))
+                            {
+                                muted
+                            } else if bp.is_logpoint() {
+                                warning
+                            } else {
+                                danger
+                            };
+                            let tooltip = breakpoint_tooltip(&bp);
+                            el.child(
+                                div()
+                                    .id(("glyph-breakpoint", line as usize))
+                                    .size(px(10.))
+                                    .when(!bp.is_logpoint(), |el| el.rounded_full())
+                                    .when(bp.is_logpoint(), |el| el.rounded_sm())
+                                    .when(bp.enabled, |el| el.bg(color))
+                                    .when(!bp.enabled || bp.is_conditional(), |el| {
+                                        el.border_2().border_color(if bp.enabled {
+                                            warning
+                                        } else {
+                                            color
+                                        })
+                                    })
+                                    .when_some(tooltip, |el, tip| {
+                                        el.tooltip(move |window, cx| {
+                                            gpui_kit::component::tooltip::Tooltip::new(tip.clone())
+                                                .build(window, cx)
+                                        })
+                                    }),
+                            )
+                        })
+                        .when_some(execution.filter(|e| e.line == line), |el, point| {
+                            el.child(
+                                div()
+                                    .absolute()
+                                    .inset_0()
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .child(
+                                        Icon::from(FerroIcon::Forward)
+                                            .small()
+                                            .text_color(if point.top { warning } else { muted }),
+                                    ),
+                            )
+                        }),
+                );
             if let Some(runnable) = runnable {
                 let tooltip = match runnable.kind {
                     RunnableKind::Main => tr_args("editor-run-main", &[]),
@@ -501,7 +592,96 @@ impl EditorPanel {
             }
             margin = margin.child(row);
         }
-        margin
+        margin.children(self.render_change_markers(
+            visible,
+            &row_top,
+            line_height,
+            GLYPH_MARGIN_WIDTH,
+            cx,
+        ))
+    }
+
+    /// The line of the execution point, tinted across the editor.
+    fn render_execution_line(
+        &self,
+        visible: &std::ops::Range<usize>,
+        row_top: impl Fn(u32) -> Pixels,
+        line_height: f32,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let point = self.debug.execution?;
+        if !visible.contains(&(point.line as usize)) {
+            return None;
+        }
+        let theme = cx.theme();
+        let color = if point.top {
+            theme.warning
+        } else {
+            theme.muted_foreground
+        };
+        Some(
+            div()
+                .id("editor-execution-line")
+                .absolute()
+                .top(row_top(point.line))
+                .left_0()
+                .w_full()
+                .h(px(line_height))
+                .bg(color.opacity(0.18))
+                .into_any_element(),
+        )
+    }
+
+    /// Variable values at the end of lines while paused (Stage 10).
+    fn render_inline_values(
+        &self,
+        visible: &std::ops::Range<usize>,
+        row_top: impl Fn(u32) -> Pixels,
+        scroll: gpui_kit::Point<Pixels>,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        let (Some(char_width), Some(text_left)) = (self.char_width, self.text_left) else {
+            return Vec::new();
+        };
+        let theme = cx.theme();
+        let (color, font_family, font_size) = (
+            theme.info.opacity(0.9),
+            theme.mono_font_family.clone(),
+            theme.mono_font_size,
+        );
+        let inlay = AppState::editor_settings(&self.path, cx).inlay_hints;
+        self.debug
+            .inline_values
+            .iter()
+            .filter(|h| visible.contains(&(h.line as usize)))
+            .map(|value| {
+                // After the line's inlay hints, when they are shown.
+                let hint_chars = inlay
+                    .then(|| {
+                        self.analysis
+                            .line_hints
+                            .iter()
+                            .find(|h| h.line == value.line)
+                            .map(|h| h.label.chars().count() + 3)
+                    })
+                    .flatten()
+                    .unwrap_or(0);
+                let left = text_left
+                    + char_width * ((value.line_len as usize + hint_chars) as f32 + 3.0)
+                    + scroll.x;
+                div()
+                    .absolute()
+                    .top(row_top(value.line))
+                    .left(left)
+                    .text_color(color)
+                    .font_family(font_family.clone())
+                    .text_size(font_size)
+                    .italic()
+                    .whitespace_nowrap()
+                    .child(value.label.clone())
+                    .into_any_element()
+            })
+            .collect()
     }
 
     fn render_hints(
@@ -664,4 +844,35 @@ impl EditorPanel {
             .into_any_element(),
         )
     }
+}
+
+/// What a breakpoint's glyph explains on hover: its condition, hit count,
+/// log message, or why the debugger could not bind it.
+fn breakpoint_tooltip(bp: &ferro_services::Breakpoint) -> Option<SharedString> {
+    let mut lines: Vec<String> = Vec::new();
+    if let Some(c) = &bp.condition {
+        lines.push(
+            tr_args(
+                "editor-breakpoint-condition",
+                &[("condition", c.clone().into())],
+            )
+            .to_string(),
+        );
+    }
+    if let Some(h) = &bp.hit_condition {
+        lines.push(tr_args("editor-breakpoint-hit", &[("count", h.clone().into())]).to_string());
+    }
+    if let Some(m) = &bp.log_message {
+        lines.push(tr_args("editor-breakpoint-log", &[("message", m.clone().into())]).to_string());
+    }
+    if let BreakpointStatus::Unverified(reason) = &bp.status {
+        lines.push(
+            tr_args(
+                "editor-breakpoint-unverified",
+                &[("reason", reason.clone().unwrap_or_default().into())],
+            )
+            .to_string(),
+        );
+    }
+    (!lines.is_empty()).then(|| lines.join("\n").into())
 }

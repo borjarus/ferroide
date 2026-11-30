@@ -91,7 +91,17 @@ panels-debug-no-variables = No variables in this frame
 panels-debug-no-breakpoints = No breakpoints
 panels-debug-remove-breakpoint = Remove breakpoint
 panels-debug-evaluate = Evaluate expression (Enter)
-panels-debug-mock-step = { $step }: not available on mock services (Stage 10).
+panels-debug-paused-because = Paused: { $reason }
+panels-debug-starting = Starting { $name }…
+panels-debug-session-running = { $name } is running
+panels-debug-add-watch = Add a watch expression (Enter)
+panels-debug-remove-watch = Remove watch
+panels-debug-not-available = not available
+panels-debug-not-paused = Variables are shown while the program is paused
+panels-debug-mute = Mute breakpoints
+panels-debug-clear-console = Clear the console
+panels-debug-logs = logs “{ $message }”
+panels-debug-exceptions = Break on exceptions
 
 ## Structure
 panels-structure-filter = Filter symbols

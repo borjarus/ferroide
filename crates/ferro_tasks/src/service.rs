@@ -699,10 +699,14 @@ impl RunService for TaskRunService {
         self.shared.derived().1.clone()
     }
 
-    fn run_runnable(&self, path: &Path, runnable: &Runnable, debug: bool) -> Result<String> {
+    fn runnable_configuration(&self, path: &Path, runnable: &Runnable) -> Result<RunConfiguration> {
         let config = runnables::configuration(path, runnable, &self.shared.root)?;
-        let id = config.id.clone();
-        self.shared.add_temporary(config);
+        self.shared.add_temporary(config.clone());
+        Ok(config)
+    }
+
+    fn run_runnable(&self, path: &Path, runnable: &Runnable, debug: bool) -> Result<String> {
+        let id = self.runnable_configuration(path, runnable)?.id;
         self.shared.start(&id, debug)?;
         Ok(id)
     }

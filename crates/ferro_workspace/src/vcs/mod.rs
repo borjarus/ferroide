@@ -7,6 +7,15 @@ pub mod git_log;
 pub mod graph;
 pub mod merge_model;
 pub mod merge_view;
+// Stage 9: commit / branches / operations
+pub mod branches;
+pub mod operations;
+pub mod prompts;
+// Stage 9: log, annotate, file history, stash & shelf, local history
+pub mod annotate;
+pub mod history;
+pub mod local_history;
+pub mod stash_shelf;
 
 use ferro_services::{ChangeKind, Services};
 use ferro_ui::tr_args;
@@ -21,6 +30,21 @@ impl Global for VcsGeneration {}
 /// Tell the VCS views the repository changed.
 pub fn repository_changed(cx: &mut App) {
     cx.default_global::<VcsGeneration>().0 += 1;
+    status_changed(cx);
+}
+
+// Stage 9: working-tree status refreshes.
+
+/// Bumped when the working tree may have changed (a file was saved, the
+/// repository changed): the Commit view and the gutter markers reload,
+/// views of history (the log) do not.
+#[derive(Default)]
+pub struct VcsStatusGeneration(pub u64);
+impl Global for VcsStatusGeneration {}
+
+/// Tell the working-tree views (Commit, gutter markers) to reload.
+pub fn status_changed(cx: &mut App) {
+    cx.default_global::<VcsStatusGeneration>().0 += 1;
 }
 
 /// Register the dock builders that restore diff and merge tabs from a saved
@@ -28,6 +52,9 @@ pub fn repository_changed(cx: &mut App) {
 pub fn register_panels(cx: &mut App, services_for: fn(EntityId, &App) -> Services) {
     diff_view::register(cx, services_for);
     merge_view::register(cx, services_for);
+    // Stage 9: file history and Local History tabs.
+    history::register(cx, services_for);
+    local_history::register(cx, services_for);
 }
 
 /// The color of a change kind, as IntelliJ shows file status.

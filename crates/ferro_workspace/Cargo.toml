@@ -31,11 +31,15 @@ ferro_lsp.workspace = true
 ferro_index.workspace = true
 ferro_terminal.workspace = true
 ferro_tasks.workspace = true
+ferro_vcs.workspace = true
+ferro_dap.workspace = true
+futures.workspace = true
 regex = "1"
 async-channel.workspace = true
 
 [dev-dependencies]
 ferro_lsp = { workspace = true, features = ["test-support"] }
+ferro_dap = { workspace = true, features = ["test-support"] }
 tempfile = "3"
 encoding_rs = "0.8"
 gpui-kit = { workspace = true, features = ["test-support"] }

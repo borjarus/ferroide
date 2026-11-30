@@ -601,3 +601,195 @@ end).
   with those toolchains.
 - Code signing in CI (plan §10.3) is not set up yet.
 - A GPU grid element and IME input for the terminal.
+
+## Stage 9 — Version control
+
+A new GUI-free crate, `ferro_vcs`, is the Git backend behind `VcsService`:
+reading through `gix` 0.90, writing and network operations through the
+`git` CLI. A project from disk inside a repository runs on
+`GitVcsService`; a folder outside one gets `NoRepository` (empty views
+instead of the demo data). `--demo` keeps the mock, which learned the whole
+new contract. The contract moved to `ferro_services::vcs` and gained, with
+defaults: `repository_root`, `subscribe` (`VcsEvent::Changed` / `Progress`),
+`base_text`, `commit_with` (`CommitRequest` with `PartialFile`s, amend,
+author), `last_commit_message`, `rollback`, changelists, `log_filtered`
+(`LogFilter`), `commit_details`, `commit_diff`, `file_at`, `blame`,
+`file_history`, branch create / delete / rename, `checkout_revision`,
+`create_tag`, `merge`, `rebase`, `cherry_pick`, `revert_commits`, `reset`
+(`ResetMode`), `repository_state`, continue / abort, `remotes`, `fetch`,
+`pull`, `push` (`PushOptions`), stash and shelf. `LineChange` carries
+`old_lines`; `apply_line_changes` builds the text of a partial commit.
+
+| Plan item | Delivered |
+|---|---|
+| Backend: reading via `gix` (status, diff, log, blame) | ✔ status (index and worktree, renames when staged, unmerged entries, untracked files respecting `.gitignore`), the log walk over all refs with `--decorate`-style refs and a cached graph, branches with ahead/behind, blobs at any revision, commit details (tree diff with renames), path and history filters, blame, conflict sides from index stages 1/2/3, remotes, the repository state from `.git` files |
+| Writing and network via the `git` CLI | ✔ commit (partial commits through a temporary index; the real index of those paths is then reset, so the rest stays unstaged), amend, rollback, checkout / `switch --track`, branch, tag, merge, rebase, cherry-pick `-x`, revert, reset, continue / abort, fetch / pull / push with `--progress` parsed into progress events, stash, clone. Operations that stop on conflicts return `conflicts: true` |
+| Authentication through system mechanisms | ✔ git runs with the user's configuration (credential helpers, ssh-agent, `core.sshCommand`), `GIT_TERMINAL_PROMPT=0`, null stdin, `GIT_EDITOR=true`, no console window on Windows; authentication failures are recognized and explained |
+| Change markers in the gutter with hunk revert | ✔ markers from `line_changes` (HEAD text cached per file); a click on a marker opens Rollback (one undoable edit) / Show Diff / Copy Old Text; Next / Previous Change and Rollback Lines at the caret |
+| Commit tool window: changelists, partial commits of individual lines | ✔ changelists (new, move — F6 —, delete; stored in `<git-dir>/ferroide/changelists.json`); a file expands into hunks and a hunk into lines, each with a checkbox; the unsaved editor text is committed when the file is open; amend (prefilled message), rollback with confirmation, Shelve, Stash, Commit and Push |
+| Diff, 3-way merge with conflict resolution | ✔ diffs of the working copy, of a file in a commit, of a whole commit and of shelves; Resolve Conflicts lists conflicted files (Accept Yours / Theirs / Merge…); a repository state bar ("Merge in progress", "Rebasing 2/5") offers Continue / Abort |
+| Log with graph and filters | ✔ paged loading through `log_filtered` (2,000, then 5,000 per page as the list nears its end, up to 200k), incremental graph layout, filters for text, author, path, branch and date sent to the service; details from `commit_details`; multi-selection; context menu: Copy Revision, Show Changes, Checkout Revision, New Branch / Tag, Cherry-Pick, Revert, Reset Current Branch to Here (Soft / Mixed / Hard / Keep) |
+| Annotate (blame) | ✔ a column left of the glyph margin (hash, author, date per run of lines, age colours, uncommitted lines marked; click selects the commit in the log, double click opens its diff); optional inline blame of the caret line; a File History tab with Compare with Local |
+| Branch widget in the toolbar | ✔ the title-bar widget shows ↑/↓ and opens a Git Branches popup: search, Update Project, Commit, Push, Fetch, New Branch, Checkout Tag or Revision; local and remote branches with Checkout, New Branch from, Rebase, Merge, Rename, Delete (force on "not fully merged"), Push |
+| Stash and shelf | ✔ a Stashes & Shelf tab in the Git tool window (Apply / Pop / Drop; Unshelve / Unshelve and Keep / Delete with a patch preview); shelves stored under `<git-dir>/ferroide/shelf/`, applied with `git apply --3way` |
+| Cherry-pick / revert / reset from the UI | ✔ from the log's context menu, several commits at once |
+| Local History: snapshots on save and bulk operations (SQLite, size limit) | ✔ `ferro_db::LocalHistory` in its own `<data>/local_history.sqlite` (identical consecutive content stored once, files > 8 MB skipped, pruned to 200 MB / 30 days on open); snapshots on every save and before Replace in Files, reset, checkout, cherry-pick, revert, unstash and unshelve; a Local History tab with diffs and an undoable Revert |
+| Changes made outside the IDE | ✔ the service watches the git directory (debounced 150 ms) and announces its own writes; the workspace reloads every VCS view; project file events refresh the Commit view and the gutter |
+| Hosting integrations (P2): GitHub, GitLab | ✘ not started (P2) |
+
+New actions (Git menu, Command Palette): Commit (JetBrains Ctrl+K), Push
+(Ctrl+Shift+K), Update Project (Ctrl+T), Fetch, New Branch, Branches
+(Ctrl+Shift+backtick), Rollback (Ctrl+Alt+Z), Shelve / Stash Changes,
+Continue / Abort, Next / Previous Change (JetBrains Ctrl+Alt+Shift+↓/↑,
+VS Code Alt+F5 / Shift+Alt+F5), Rollback Lines (VS Code / Zed
+Ctrl+K Ctrl+R), Annotate with Git Blame (JetBrains Ctrl+Alt+Shift+B,
+VS Code / Zed Ctrl+K Ctrl+B), Toggle Inline Blame, Show History, Show
+Local History, Stashes & Shelf; Emacs `C-x v` chords; macOS variants.
+
+**Definition of Done:**
+
+| Criterion | How it is checked | Result |
+|---|---|---|
+| All typical Git workflows without a terminal | `crates/ferro_vcs/tests/git.rs` on real repositories with a local bare remote (status kinds, log, filters, diffs, blame, partial commit, amend, rollback, changelists, fetch / pull / push incl. a rejected push and upstream setup, merge conflict → resolve → continue, rebase abort, cherry-pick, revert, reset modes, stash, shelf, clone, events after an outside commit); `tests_vcs_ops.rs` and `tests_vcs_history.rs` drive each workflow in the window | ✔ real git in `ferro_vcs`, the mock in the window; the window has not been driven on a real repository end to end (see open items) |
+| A log of 100k commits scrolls smoothly on the weak profile | `cargo test -p ferro_vcs --profile spike --test bench_log -- --ignored --nocapture` (100k commits from `git fast-import`); the 100k-commit graph test in `tests_vcs_history.rs` | Backend: first page cold 744 ms (153 ms with a commit-graph file), later pages 10 ms, `log(100000)` 0.95 s cold. Graph layout of 100k commits 48 ms release (19 ms in 5k pages); a frame scrolled deep into the list ~41 ms in the headless test window (its baseline is 15–20 ms). Weak-profile run pending |
+
+### Deviations from the plan
+
+- **gix 0.90**, not 0.91: 0.91 needs a `gix-attributes` the registry index
+  here lacks. `stashes()` uses `git stash list`.
+- **Unstaged renames** show as Deleted + Untracked until staged; history,
+  path filters and blame do not follow renames.
+- **No credential prompt**: without a credential helper, a fetch or push
+  that needs a password fails with an explanation (Git Credential Manager
+  on Windows may show its own window).
+- **Gutter clicks** go to FerroIDE's own clickable copy of each marker in
+  the glyph margin: GPUI Kit 0.9's gutter decorations are paint-only.
+- **The branch popup is a modal dialog** with a two-column submenu, not a
+  dropdown anchored to the widget.
+- **Rollback and Shelve in the Commit view work on whole files**; partial
+  rollback is per hunk in the editor. A rejected push offers no "update and
+  retry" button.
+- **Log filters**: with text, author, path or date filters, graph lines
+  connect only the loaded commits; text no longer matches authors (there
+  is an Author field).
+- **Local History** is stored uncompressed; a snapshot identical to the
+  last one keeps the earlier label; limits are not in Settings. Embedded
+  diff panes (Compare with Local, Local History) are not restored from a
+  saved layout, their tabs are.
+- **Annotate and inline blame state** last for the session only.
+- **The mock's `HEAD` texts never change**, so in `--demo` gutter markers
+  remain after a commit.
+
+### Open items
+
+- Drive the window on a real repository end to end (a headless test on
+  `GitVcsService`) and the 100k-commit scroll on the weak profile.
+- Hosting integrations (GitHub / GitLab pull requests, review) — P2.
+- A credential prompt (askpass) inside the IDE.
+- Release builds with fat LTO run out of memory on this machine (`-j 2`
+  with LTO off works).
+
+## Stage 10 — Debugger
+
+A new GUI-free crate, `ferro_dap`, is a Debug Adapter Protocol client and
+the project's `DebugService` (`DapDebugService`). A project opened from
+disk debugs through it; `--demo` keeps the mock, which learned the new
+contract (a paused session in `greet` whose steps, resume, pause, stop and
+restart work). The contract in `ferro_services::debug` grew: sessions
+(`start` with a `DebugRequest` from a run configuration, `stop`,
+`resume`, `pause`, `step` with `StepKind`, `run_to_cursor`,
+`stop_info`), breakpoints with `condition`, `hit_condition`,
+`log_message` and a `BreakpointStatus` (verified / unbound with the
+adapter's reason), `update_breakpoint`, `remove_breakpoint`,
+`shift_breakpoints`, muting, exception filters, frames loaded on demand
+(`load_frames`, `select_frame` / `selected_frame`), `scopes` and
+`children` (variables expanded lazily through references),
+`set_variable`, `evaluate` with an `EvaluateContext`, watches, and a
+typed console (`ConsoleEntry`). `DebugState` gained `Starting`;
+`DebugEvent` gained `ThreadsChanged`, `Output`, `FrameSelected`,
+`Ended(reason)` and `WatchesChanged`. `RunConfiguration` gained
+`DebugSettings` (adapter, attach, JSON arguments; `[debug]` in the
+configuration's TOML file) and `RunService` gained
+`runnable_configuration`.
+
+| Plan item | Delivered |
+|---|---|
+| `ferro_dap`: launch and attach | ✔ `launch` turns a run configuration into the adapter's arguments: `cargo run` / `cargo test` (a `cargo build` / `cargo test --no-run` with JSON messages finds the executable; test filters and arguments after `--` go to it), `python file` / `-m module` / `pytest`, `go run` / `go test -run`, `node` / `npx` / `npm run`, `dotnet run` (a `dotnet build` finds the assembly), any other program natively. `[debug] attach = true` sends `attach`; `[debug.arguments]` is merged over the arguments like a `launch.json` entry. Adapters over stdio or a local port; `runInTerminal` runs the debuggee with its output in the console; `startDebugging` child sessions (js-debug) with ids made unique per session |
+| Breakpoints: conditional, logpoints, on exceptions | ✔ condition, hit count and log message per breakpoint (a right click in the glyph margin or Edit Breakpoint opens the properties dialog); verified / unbound state from the adapter, shown in the glyph (grey, with the reason as tooltip); the adapter's exception filters in the Breakpoints tab; Mute Breakpoints; breakpoints follow inserted and deleted lines; kept with watches and exception choices in `<data>/debugger/<project>.json` |
+| Step Over / Into / Out, Run to Cursor | ✔ actions and toolbar; Run to Cursor without a session debugs the selected configuration and stops at the caret (a one-shot breakpoint) |
+| Threads, call stack | ✔ threads with their state; the stack of the stopped thread (others on demand); library frames (no source, outside the project, or marked subtle) are collapsed; selecting a frame moves the editor and the variables |
+| Variables (lazily expanded) | ✔ scopes, then children loaded when expanded; expansion is kept across steps; Set Value (F2 or double click) through `setVariable` |
+| Watches | ✔ above the variables, evaluated again at every stop; Add to Watches takes the selection or the expression at the caret |
+| Evaluate Expression (console and hover) | ✔ the debug console evaluates in the selected frame; Evaluate Expression (JetBrains Alt+F8) opens it with the expression at the caret; while paused the editor's hover shows `expression = value` above the language server's hover (`[debugger] hover_values`) |
+| Inline values in the editor | ✔ values of the variables each line mentions, from up to 60 lines above the execution point (`[debugger] inline_values`); the execution point's line is tinted, with an arrow in the glyph margin (dimmer for an outer frame) |
+| Debugger console | ✔ stdout / stderr / adapter messages / evaluations, coloured; ANSI sequences stripped; 20k entries kept |
+| Adapters: CodeLLDB, GDB, debugpy, java-debug, js-debug, delve, netcoredbg | ✔ CodeLLDB (`--port`), lldb-dap (also `lldb-vscode`), GDB 14+ (`--interpreter=dap`), debugpy (the configuration's interpreter, FerroIDE's install, or `PATH`), js-debug (`dapDebugServer.js`), Delve (`dlv dap`), netcoredbg; looked up in `<data>/debuggers/<id>`, then on `PATH`; `[debugger.adapters.<id>] command / args` replaces the command or adds an adapter of one's own. Install Debugger installs debugpy (pip) and Delve (`go install`); the others name their release page. java-debug: see deviations |
+| Debug configurations integrated with Run Configurations | ✔ Debug runs the selected configuration (or the ▶ runnable / test at the caret) under the debugger; `[debug]` in `.ferroide/run/<id>.toml` |
+
+New actions (Run menu, Command Palette): Resume Program, Pause Program,
+Step Over, Step Into, Step Out, Run to Cursor, Evaluate Expression, Add to
+Watches, View Breakpoints, Edit Breakpoint, Enable / Disable Breakpoint,
+Mute Breakpoints, Install Debugger. Debug resumes while paused, and Stop
+stops the debug session first. Keys: VS Code F5 / F10 / F11 / Shift+F11 /
+F6 / Ctrl+F10; JetBrains F9 / F8 / F7 / Shift+F8 / Alt+F9 / Alt+F8 /
+Ctrl+Shift+F8 (macOS Cmd+Alt+R, Cmd+Shift+F8); Zed F5 / Shift+F5 / F10 /
+F11 / Shift+F11 / F6; Emacs GUD `C-x C-a` chords. Settings: a new
+`[debugger]` section (`inline_values`, `hover_values`, `adapters`).
+
+**Definition of Done:**
+
+| Criterion | How it is checked | Result |
+|---|---|---|
+| Debugging works in at least six languages | `crates/ferro_dap/tests/real_adapters.rs` with real adapters (skipped when missing, required with `FERRO_DAP_REQUIRE`); `launch.rs` unit tests for the launch arguments of every language; `tests/service.rs` and `ferro_workspace/src/tests_debug.rs` against the in-process fake adapter | Python with real **debugpy 1.8** on Windows 11 here: breakpoints, a conditional breakpoint, step into / over / out, locals and a dictionary expanded, evaluation, a stop on an uncaught exception, stop. Rust / C / C++ (CodeLLDB, lldb-dap, GDB), Go (Delve), JavaScript / TypeScript (js-debug; child sessions through the fake adapter) and C# (netcoredbg): launch arguments unit-tested, **not run against the real adapters**, none of which is installed here. Java: not supported (see deviations). **Partial** |
+| An adapter crash does not affect IDE stability | the fake adapter dies mid-session (`crash`) in the service and window tests; a launch error; a real debugpy stopped while paused | ✔ the session ends with the adapter's exit code and last stderr lines (a notification and the Debug tool window), requests in flight fail instead of hanging, and a new session starts normally. Adapter I/O runs on its own threads with timeouts; a panic while handling a message ends the session, not the IDE |
+
+Tests: `ferro_dap` 23 unit tests (framing, error messages, capabilities,
+adapters and overrides, launch arguments per language, Cargo / dotnet
+output, the state file, ids), 11 service tests on the fake adapter
+(breakpoints, steps, variables, Set Value, conditions, hit counts,
+logpoints, unbound breakpoints, Run to Cursor, exceptions, pause and stop,
+stop on entry, a crash, a launch error, child sessions, persistence) and 2
+tests with real debugpy; 5 mock tests; the `[debug]` table in
+`ferro_tasks`; in `ferro_workspace` the editor helpers (expression at the
+caret, inline values, line moves), 4 window tests in `tests_debug.rs` (the
+whole flow from the run selector, a crash, breakpoints following Enter,
+the demo session) and the Debug tool window on the mock in
+`tests_panels.rs`.
+
+### Deviations from the plan
+
+- **DAP types are hand-written** for the requests and events FerroIDE
+  uses (decoded leniently), not generated from the JSON schema.
+- **Java is not debuggable yet**: java-debug runs inside jdtls as a
+  plugin, started through `vscode.java.startDebugSession`, which needs the
+  language service to load the plugin bundle and run that command.
+- **One debug session at a time** (with its child sessions); Run and
+  Debug can still run side by side.
+- **Before-launch tasks are not run when debugging**; the Cargo and .NET
+  builds that find the program are. `cargo test` building several test
+  executables debugs the first (the console says which). `dotnet test`
+  cannot be debugged (attach to the test host instead).
+- **No stdin for the debuggee**; `runInTerminal` runs it with its output
+  in the debug console.
+- **Inline values match names**, not scopes: a shadowed variable, or a
+  name used for something else on an earlier line, shows the value of the
+  one in scope.
+- **Breakpoints move with edits made in the editor**; edits made outside
+  (a `git pull`) do not move them.
+- **Install Debugger downloads no release archives** (CodeLLDB, js-debug,
+  netcoredbg, lldb-dap), as in Stage 6.
+- **No function, data or instruction breakpoints**, disassembly, memory
+  view, Restart Frame or Jump to Line; Set Value needs the adapter's
+  `setVariable`.
+- **`[debugger] adapters` apply to projects opened afterwards**
+  (`inline_values` and `hover_values` apply at once).
+
+### Open items
+
+- The new CI job `debuggers` runs `real_adapters.rs` with debugpy (not
+  run on GitHub yet); real-adapter tests for CodeLLDB / GDB, Delve,
+  js-debug and netcoredbg, and their installs in that job. The Unix
+  process-group path of the adapter launcher has not run.
+- java-debug through jdtls.
+- Driving the window with a real adapter end to end (the window tests use
+  the fake adapter).

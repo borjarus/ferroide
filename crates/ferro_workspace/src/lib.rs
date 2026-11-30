@@ -10,6 +10,7 @@
 pub mod actions;
 pub mod app_state;
 mod chrome;
+pub mod debugging;
 pub mod dialogs;
 pub mod editor;
 pub mod find_in_files;
@@ -28,6 +29,8 @@ pub mod settings_window;
 pub mod terminals;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_debug;
 #[cfg(test)]
 mod tests_editor;
 #[cfg(test)]
@@ -48,6 +51,10 @@ mod tests_settings;
 mod tests_syntax;
 #[cfg(test)]
 mod tests_vcs;
+#[cfg(test)]
+mod tests_vcs_history;
+#[cfg(test)]
+mod tests_vcs_ops;
 pub mod tool_window;
 pub mod vcs;
 pub mod welcome;

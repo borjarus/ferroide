@@ -75,3 +75,18 @@ dialogs-rename-no-symbol = Place the caret on a symbol to rename it.
 dialogs-rename-error-empty = Enter a name.
 dialogs-rename-error-invalid = Not a valid identifier.
 dialogs-rename-error-keyword = A keyword cannot be used as a name.
+
+## Breakpoint properties (Stage 10)
+dialogs-breakpoint-title = Breakpoint at { $file }:{ $line }
+dialogs-breakpoint-enabled = Enabled
+dialogs-breakpoint-condition = Condition
+dialogs-breakpoint-condition-placeholder = e.g. count > 10
+dialogs-breakpoint-condition-hint = Stop only when this expression is true.
+dialogs-breakpoint-hit = Hit count
+dialogs-breakpoint-hit-placeholder = e.g. 5, >= 3, % 2
+dialogs-breakpoint-hit-hint = Stop only on these hits (the syntax depends on the debugger).
+dialogs-breakpoint-log = Log message
+dialogs-breakpoint-log-placeholder = e.g. user = {"{"}user.name{"}"}
+dialogs-breakpoint-log-hint = Print this message to the debug console instead of stopping; expressions in braces are evaluated.
+dialogs-breakpoint-remove = Remove
+dialogs-breakpoint-save = Save

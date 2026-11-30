@@ -18,6 +18,13 @@
 //!
 //! [environment]
 //! RUST_LOG = "info"
+//!
+//! # How Debug runs it (Stage 10); all optional.
+//! [debug]
+//! adapter = "codelldb"
+//! attach = false
+//! [debug.arguments]       # merged over the adapter's launch arguments
+//! stopOnEntry = true
 //! ```
 //!
 //! `[environment]` is written sorted by name. The folder is re-read when
@@ -32,7 +39,7 @@ use std::sync::Mutex;
 use std::time::SystemTime;
 
 use anyhow::{Context, Result};
-use ferro_services::RunConfiguration;
+use ferro_services::{DebugSettings, RunConfiguration};
 use serde::{Deserialize, Serialize};
 
 /// Where configurations live, relative to the project root.
@@ -58,6 +65,52 @@ struct FileConfig {
     compound: Vec<String>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     environment: BTreeMap<String, String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    debug: Option<FileDebug>,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+struct FileDebug {
+    #[serde(skip_serializing_if = "String::is_empty")]
+    adapter: String,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    attach: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    arguments: Option<toml::Table>,
+}
+
+fn debug_to_file(debug: &DebugSettings) -> Result<Option<FileDebug>> {
+    if *debug == DebugSettings::default() {
+        return Ok(None);
+    }
+    let arguments = if debug.arguments.trim().is_empty() {
+        None
+    } else {
+        Some(
+            serde_json::from_str::<toml::Table>(&debug.arguments)
+                .context("the debug arguments must be a JSON object without nulls")?,
+        )
+    };
+    Ok(Some(FileDebug {
+        adapter: debug.adapter.clone(),
+        attach: debug.attach,
+        arguments,
+    }))
+}
+
+fn debug_from_file(file: Option<FileDebug>) -> DebugSettings {
+    let Some(file) = file else {
+        return DebugSettings::default();
+    };
+    DebugSettings {
+        adapter: file.adapter,
+        attach: file.attach,
+        arguments: file
+            .arguments
+            .and_then(|t| serde_json::to_string(&t).ok())
+            .unwrap_or_default(),
+    }
 }
 
 /// The TOML text of `config` (its id is the file name, not stored).
@@ -72,6 +125,7 @@ pub fn to_toml(config: &RunConfiguration) -> Result<String> {
         before_launch: config.before_launch.clone(),
         compound: config.compound.clone(),
         environment: config.environment.iter().cloned().collect(),
+        debug: debug_to_file(&config.debug)?,
     };
     Ok(toml::to_string_pretty(&file)?)
 }
@@ -95,6 +149,7 @@ pub fn from_toml(id: &str, text: &str) -> Result<RunConfiguration> {
         before_launch: file.before_launch,
         compound: file.compound,
         temporary: false,
+        debug: debug_from_file(file.debug),
     })
 }
 
@@ -265,6 +320,7 @@ mod tests {
             before_launch: vec!["build".into()],
             compound: Vec::new(),
             temporary: false,
+            debug: DebugSettings::default(),
         }
     }
 
@@ -275,7 +331,30 @@ mod tests {
         assert!(text.contains("name = \"demo-app\""), "{text}");
         assert!(text.contains("[environment]"), "{text}");
         assert!(!text.contains("compound"), "{text}");
+        assert!(!text.contains("[debug]"), "{text}");
         assert_eq!(from_toml("app", &text).unwrap(), config);
+    }
+
+    #[test]
+    fn debug_settings_round_trip_as_a_table() {
+        let mut config = sample();
+        config.debug = DebugSettings {
+            adapter: "codelldb".into(),
+            attach: true,
+            arguments: r#"{"pid":42,"sourceMap":{"/build":"src"}}"#.into(),
+        };
+        let text = to_toml(&config).unwrap();
+        assert!(
+            text.contains("[debug]") && text.contains("pid = 42"),
+            "{text}"
+        );
+        let back = from_toml("app", &text).unwrap();
+        assert_eq!(back.debug.adapter, "codelldb");
+        assert!(back.debug.attach);
+        let args: serde_json::Value = serde_json::from_str(&back.debug.arguments).unwrap();
+        assert_eq!(args["sourceMap"]["/build"], "src");
+        config.debug.arguments = "[1, 2]".into();
+        assert!(to_toml(&config).is_err());
     }
 
     #[test]

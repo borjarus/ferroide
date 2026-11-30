@@ -11,6 +11,8 @@
 //! - recent files (Ctrl+Tab, Ctrl+P) and Recent Locations;
 //! - trusted project folders.
 //!
+//! Local History snapshots live in a separate file (see [`LocalHistory`]).
+//!
 //! The schema is versioned with `PRAGMA user_version` and upgraded by
 //! [`MIGRATIONS`] on open. A database that cannot be opened or migrated is
 //! moved aside and replaced by an empty one: state is a convenience and must
@@ -27,8 +29,12 @@ use std::{
 use anyhow::{Context as _, Result};
 use rusqlite::{Connection, OptionalExtension as _, params};
 
+mod local_history;
 mod recent;
 
+pub use local_history::{
+    DEFAULT_MAX_AGE_DAYS, DEFAULT_MAX_TOTAL_BYTES, LocalHistory, MAX_SNAPSHOT_BYTES, Snapshot,
+};
 pub use recent::DbRecentProjects;
 
 /// Schema migrations; entry `n` upgrades version `n` to `n + 1`.

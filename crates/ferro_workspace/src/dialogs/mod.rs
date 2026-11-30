@@ -1,6 +1,7 @@
 //! Dialogs. This module holds the About dialog; each larger dialog has its
 //! own submodule. Settings live in `crate::settings_window`.
 
+pub mod breakpoint;
 pub mod clone_repo;
 pub mod new_file;
 pub mod rename;

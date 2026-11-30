@@ -39,9 +39,11 @@ args = ["--stdio"]
 install = { pypi = "basedpyright" }
 ```
 
-The full example is in the plan, Appendix B. `[[language_servers]]`,
-`[debugger]`, `[[run_templates]]` and `[[test_frameworks]]` are parsed and
-kept for Stages 6, 8 and 10.
+The full example is in the plan, Appendix B. `[[language_servers]]` start
+language servers (Stage 6); `[debugger] adapter` names the debug adapter
+that Install Debugger installs for the language's files (Stage 10, ids as
+in `ferro_dap::adapters`); `[[run_templates]]` and `[[test_frameworks]]`
+are parsed and kept.
 
 Detection order: a Vim or Emacs modeline in the first or last five lines,
 then the file name, the extension, the shebang and `first_line`.

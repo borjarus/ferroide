@@ -5,9 +5,14 @@
 //! parent of a commit drawn above). A commit takes the lane waiting for it;
 //! other lanes waiting for the same commit converge into it (a fork seen from
 //! below). Its first parent continues in the commit's lane; further parents
-//! (a merge) get a lane of their own, reusing freed lanes first. Parents not
-//! in the list (filtered out, or beyond the loaded page) are ignored, so
-//! their lanes end instead of running forever.
+//! (a merge) get a lane of their own, reusing freed lanes first. Parents the
+//! caller says will not appear (filtered out, beyond the history) are
+//! ignored, so their lanes end instead of running forever.
+//!
+//! The layout is incremental ([`GraphLayout::extend`]): the log loads in
+//! pages, and each page continues the lanes of the previous one, so a
+//! history of 100k commits is laid out once, page by page, and the view
+//! paints only the rows on screen.
 
 use std::collections::HashSet;
 
@@ -37,142 +42,193 @@ pub struct GraphRow {
     pub width: usize,
 }
 
-#[derive(Clone)]
+/// One lane: the commit it leads to (a key of its id) and its color.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Lane {
-    /// The commit this lane leads to.
-    waiting_for: String,
+    waiting_for: u64,
     color: usize,
 }
 
-/// Lay out `commits` (newest first).
-pub fn layout_graph(commits: &[Commit]) -> Vec<GraphRow> {
-    let present: HashSet<&str> = commits.iter().map(|c| c.id.as_str()).collect();
-    let mut lanes: Vec<Option<Lane>> = Vec::new();
-    let mut next_color = 0usize;
-    let mut new_color = || {
-        let c = next_color;
-        next_color += 1;
-        c
-    };
-    let mut rows = Vec::with_capacity(commits.len());
+/// A 64-bit key of a commit id. Comparing keys instead of strings keeps
+/// the layout free of allocations; a collision among 100k ids has a
+/// probability of about 1e-9 and would only misdraw a line.
+fn id_key(id: &str) -> u64 {
+    use std::hash::{Hash as _, Hasher as _};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    id.hash(&mut hasher);
+    hasher.finish()
+}
 
-    for commit in commits {
-        let before = lanes.clone();
-        let waiting: Vec<usize> = before
-            .iter()
-            .enumerate()
-            .filter(|(_, l)| l.as_ref().is_some_and(|l| l.waiting_for == commit.id))
-            .map(|(ix, _)| ix)
-            .collect();
+/// An incremental commit graph layout: [`GraphLayout::extend`] appends the
+/// rows of the next page of the log (newest first) to those already laid
+/// out, continuing the lanes that wait for commits further down. A page
+/// costs O(commits × lanes) with no allocation besides each row's edges.
+#[derive(Debug, Default, Clone)]
+pub struct GraphLayout {
+    lanes: Vec<Option<Lane>>,
+    next_color: usize,
+    rows: Vec<GraphRow>,
+    /// The widest row so far (the graph column's width).
+    max_width: usize,
+}
 
-        // The node's lane: the first lane waiting for it, else a free lane.
-        let (node, node_color) = match waiting.first() {
-            Some(&ix) => (ix, before[ix].as_ref().map(|l| l.color).unwrap_or(0)),
-            None => {
-                let ix = free_lane(&lanes);
-                (ix, new_color())
-            }
-        };
-        if node == lanes.len() {
-            lanes.push(None);
-        }
+impl GraphLayout {
+    pub fn new() -> Self {
+        Self::default()
+    }
 
-        // Upper half: lanes pass through, or converge into the node.
-        let mut upper = Vec::new();
-        for (ix, lane) in before.iter().enumerate() {
-            if let Some(lane) = lane {
-                let to = if waiting.contains(&ix) { node } else { ix };
+    pub fn rows(&self) -> &[GraphRow] {
+        &self.rows
+    }
+
+    pub fn into_rows(self) -> Vec<GraphRow> {
+        self.rows
+    }
+
+    pub fn len(&self) -> usize {
+        self.rows.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.rows.is_empty()
+    }
+
+    /// The widest row laid out so far, at least 1.
+    pub fn max_width(&self) -> usize {
+        self.max_width.max(1)
+    }
+
+    /// Lay out `commits`, which follow the commits already laid out.
+    /// `has_parent(id)` says whether a parent will appear in the list (now
+    /// or in a later page); lanes to other parents are not drawn.
+    pub fn extend<'a>(
+        &mut self,
+        commits: impl IntoIterator<Item = &'a Commit>,
+        has_parent: impl Fn(&str) -> bool,
+    ) {
+        let mut waiting: Vec<usize> = Vec::new();
+        let mut parents: Vec<u64> = Vec::new();
+        for commit in commits {
+            let key = id_key(&commit.id);
+            let lanes = &mut self.lanes;
+            let before_len = lanes.len();
+            waiting.clear();
+            waiting.extend(
+                lanes
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, l)| l.is_some_and(|l| l.waiting_for == key))
+                    .map(|(ix, _)| ix),
+            );
+
+            // The node's lane: the first lane waiting for it, else a free lane.
+            let (node, node_color) = match waiting.first() {
+                Some(&ix) => (ix, lanes[ix].map(|l| l.color).unwrap_or(0)),
+                None => {
+                    let color = self.next_color;
+                    self.next_color += 1;
+                    (free_lane(lanes), color)
+                }
+            };
+
+            // Upper half: lanes pass through, or converge into the node.
+            let mut upper = Vec::with_capacity(before_len);
+            // Lower half: lanes not ending here pass straight through.
+            let mut lower = Vec::with_capacity(before_len + 1);
+            for (ix, lane) in lanes.iter().enumerate() {
+                let Some(lane) = lane else { continue };
+                let ends_here = waiting.contains(&ix);
                 upper.push(Edge {
                     from: ix,
-                    to,
+                    to: if ends_here { node } else { ix },
                     color: lane.color,
                 });
-            }
-        }
-        for &ix in &waiting {
-            lanes[ix] = None;
-        }
-
-        // Parents.
-        let parents: Vec<&String> = commit
-            .parents
-            .iter()
-            .filter(|p| present.contains(p.as_str()))
-            .collect();
-        let mut parent_edges = Vec::new();
-        for (n, parent) in parents.iter().enumerate() {
-            let existing = lanes
-                .iter()
-                .position(|l| l.as_ref().is_some_and(|l| &l.waiting_for == *parent))
-                // The first parent stays in the node's lane when that lane
-                // is further left: the other lane converges into it later,
-                // which keeps first-parent history straight.
-                .filter(|&ix| !(n == 0 && ix > node && lanes[node].is_none()));
-            match existing {
-                Some(ix) => {
-                    let color = lanes[ix].as_ref().map(|l| l.color).unwrap_or(0);
-                    parent_edges.push(Edge {
-                        from: node,
+                if ix != node && !ends_here {
+                    lower.push(Edge {
+                        from: ix,
                         to: ix,
-                        color,
-                    });
-                }
-                None => {
-                    let (ix, color) = if n == 0 && lanes[node].is_none() {
-                        (node, node_color)
-                    } else {
-                        let ix = free_lane(&lanes);
-                        if ix == lanes.len() {
-                            lanes.push(None);
-                        }
-                        (ix, new_color())
-                    };
-                    lanes[ix] = Some(Lane {
-                        waiting_for: (*parent).clone(),
-                        color,
-                    });
-                    parent_edges.push(Edge {
-                        from: node,
-                        to: ix,
-                        color,
+                        color: lane.color,
                     });
                 }
             }
-        }
-
-        // Lower half: untouched lanes pass through, plus the parent edges.
-        let mut lower = Vec::new();
-        for (ix, lane) in before.iter().enumerate() {
-            if ix == node || waiting.contains(&ix) {
-                continue;
+            if node == lanes.len() {
+                lanes.push(None);
             }
-            if let Some(lane) = lane {
+            for &ix in &waiting {
+                lanes[ix] = None;
+            }
+
+            // Parents.
+            parents.clear();
+            parents.extend(
+                commit
+                    .parents
+                    .iter()
+                    .filter(|p| has_parent(p))
+                    .map(|p| id_key(p)),
+            );
+            for (n, &parent) in parents.iter().enumerate() {
+                let existing = lanes
+                    .iter()
+                    .position(|l| l.is_some_and(|l| l.waiting_for == parent))
+                    // The first parent stays in the node's lane when that
+                    // lane is further left: the other lane converges into
+                    // it later, which keeps first-parent history straight.
+                    .filter(|&ix| !(n == 0 && ix > node && lanes[node].is_none()));
+                let (ix, color) = match existing {
+                    Some(ix) => (ix, lanes[ix].map(|l| l.color).unwrap_or(0)),
+                    None => {
+                        let (ix, color) = if n == 0 && lanes[node].is_none() {
+                            (node, node_color)
+                        } else {
+                            let ix = free_lane(lanes);
+                            if ix == lanes.len() {
+                                lanes.push(None);
+                            }
+                            let color = self.next_color;
+                            self.next_color += 1;
+                            (ix, color)
+                        };
+                        lanes[ix] = Some(Lane {
+                            waiting_for: parent,
+                            color,
+                        });
+                        (ix, color)
+                    }
+                };
                 lower.push(Edge {
-                    from: ix,
+                    from: node,
                     to: ix,
-                    color: lane.color,
+                    color,
                 });
             }
-        }
-        lower.extend(parent_edges);
 
-        while lanes.last().is_some_and(Option::is_none) {
-            lanes.pop();
+            while lanes.last().is_some_and(Option::is_none) {
+                lanes.pop();
+            }
+            let width = before_len
+                .max(lanes.len())
+                .max(node + 1)
+                .max(lower.iter().map(|e| e.to + 1).max().unwrap_or(0));
+            self.max_width = self.max_width.max(width);
+            self.rows.push(GraphRow {
+                node,
+                node_color,
+                upper,
+                lower,
+                width,
+            });
         }
-        let width = before
-            .len()
-            .max(lanes.len())
-            .max(node + 1)
-            .max(lower.iter().map(|e| e.to + 1).max().unwrap_or(0));
-        rows.push(GraphRow {
-            node,
-            node_color,
-            upper,
-            lower,
-            width,
-        });
     }
-    rows
+}
+
+/// Lay out `commits` (newest first, a complete list): parents not in the
+/// list end their lane.
+pub fn layout_graph(commits: &[Commit]) -> Vec<GraphRow> {
+    let present: HashSet<&str> = commits.iter().map(|c| c.id.as_str()).collect();
+    let mut layout = GraphLayout::new();
+    layout.extend(commits, |p| present.contains(p));
+    layout.into_rows()
 }
 
 fn free_lane(lanes: &[Option<Lane>]) -> usize {
@@ -270,5 +326,23 @@ mod tests {
         let rows = layout_graph(&log);
         assert_eq!(rows[0].node, 0);
         assert_eq!(rows[1].node, 0, "x ended, its lane is free again");
+    }
+
+    #[test]
+    fn paged_layout_matches_the_whole_layout() {
+        let log = vec![
+            commit("m2", &["m1", "g"]),
+            commit("g", &["m1"]),
+            commit("m1", &["a", "f"]),
+            commit("f", &["a"]),
+            commit("a", &["root"]),
+            commit("root", &[]),
+        ];
+        let whole = layout_graph(&log);
+        let mut paged = GraphLayout::new();
+        paged.extend(&log[..3], |_| true);
+        paged.extend(&log[3..], |_| true);
+        assert_eq!(paged.rows(), &whole[..]);
+        assert_eq!(paged.max_width(), 2);
     }
 }

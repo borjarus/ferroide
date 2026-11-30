@@ -94,7 +94,17 @@ panels-debug-no-variables = Brak zmiennych w tej ramce
 panels-debug-no-breakpoints = Brak punktów przerwania
 panels-debug-remove-breakpoint = Usuń punkt przerwania
 panels-debug-evaluate = Oblicz wyrażenie (Enter)
-panels-debug-mock-step = { $step }: niedostępne w usługach testowych (etap 10).
+panels-debug-paused-because = Wstrzymano: { $reason }
+panels-debug-starting = Uruchamianie { $name }…
+panels-debug-session-running = { $name } działa
+panels-debug-add-watch = Dodaj obserwowane wyrażenie (Enter)
+panels-debug-remove-watch = Usuń obserwowane wyrażenie
+panels-debug-not-available = niedostępne
+panels-debug-not-paused = Zmienne są widoczne, gdy program jest wstrzymany
+panels-debug-mute = Wycisz punkty przerwania
+panels-debug-clear-console = Wyczyść konsolę
+panels-debug-logs = loguje „{ $message }”
+panels-debug-exceptions = Zatrzymuj na wyjątkach
 
 ## Struktura
 panels-structure-filter = Filtruj symbole

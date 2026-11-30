@@ -653,6 +653,14 @@ impl FindInFiles {
             if n == 0 {
                 continue;
             }
+            // Stage 9: Local History snapshot before the bulk change.
+            crate::vcs::local_history::record(
+                &path,
+                text.clone(),
+                tr("vcs-local-history-before-replace").into(),
+                cx,
+            )
+            .detach();
             editor.update(cx, |e, cx| e.replace_text(new_text.clone(), window, cx));
             changed.push(ReplacedFile {
                 path,
@@ -664,6 +672,10 @@ impl FindInFiles {
         }
         let pending = closed.len();
         let project = self.services.project.clone();
+        let (history, history_label) = (
+            crate::vcs::local_history::store(cx),
+            tr("vcs-local-history-before-replace").to_string(),
+        ); // Stage 9
         cx.spawn_in(window, async move |this, cx| {
             let (mut disk_count, mut disk_files, mut skipped) = (0usize, 0usize, 0usize);
             for path in closed {
@@ -675,6 +687,7 @@ impl FindInFiles {
                         String::from_utf8(bytes).map_err(|_| anyhow::anyhow!("not UTF-8"))?;
                     let (new_text, n) = replacer.apply(&text);
                     if n > 0 {
+                        let _ = history.record(&path, text.as_bytes(), &history_label); // Stage 9: Local History
                         project
                             .write_file(&path, new_text.clone().into_bytes())
                             .await?;

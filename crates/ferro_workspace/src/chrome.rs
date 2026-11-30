@@ -123,44 +123,27 @@ impl Workspace {
                     .menu(tr("action-close-project"), Box::new(CloseProject))
             });
 
-        // Branch widget: local and remote branches, checkout on click.
-        let branches = self.status.branches.clone();
-        let current_branch = self.status.branch.as_ref().map(|b| b.name.clone());
-        let this = cx.entity().downgrade();
+        // Branch widget: the Git Branches popup (Stage 9), with the current
+        // branch's ahead/behind counts.
+        let mut branch_label = branch.to_string();
+        if let Some(current) = &self.status.branch {
+            if current.ahead > 0 {
+                branch_label.push_str(&format!(" ↑{}", current.ahead));
+            }
+            if current.behind > 0 {
+                branch_label.push_str(&format!(" ↓{}", current.behind));
+            }
+        }
         let branch_widget =
-            components::toolbar_widget("branch-widget", Some(FerroIcon::Branch), branch)
-                .tooltip(tr("toolbar-branch"))
-                .dropdown_menu(move |mut menu, _, _| {
-                    if branches.is_empty() {
-                        return menu.label(tr("vcs-loading"));
-                    }
-                    for (remote, title) in
-                        [(false, "vcs-local-branches"), (true, "vcs-remote-branches")]
-                    {
-                        menu = menu.label(tr(title));
-                        for branch in branches.iter().filter(|b| b.is_remote == remote) {
-                            let name = branch.name.clone();
-                            let mut label = name.clone();
-                            if branch.ahead > 0 {
-                                label.push_str(&format!("  ↑{}", branch.ahead));
-                            }
-                            if branch.behind > 0 {
-                                label.push_str(&format!("  ↓{}", branch.behind));
-                            }
-                            let this = this.clone();
-                            let item = PopupMenuItem::new(label)
-                                .checked(current_branch.as_deref() == Some(name.as_str()))
-                                .disabled(remote)
-                                .on_click(move |_, _, cx| {
-                                    let name = name.clone();
-                                    let _ =
-                                        this.update(cx, |this, cx| this.checkout_branch(name, cx));
-                                });
-                            menu = menu.item(item);
-                        }
-                    }
-                    menu
-                });
+            components::toolbar_widget("branch-widget", Some(FerroIcon::Branch), branch_label)
+                .tooltip(with_shortcut(
+                    tr("toolbar-branch"),
+                    "ferro::ShowBranches",
+                    cx,
+                ))
+                .on_click(cx.listener(|this, _, window, cx| {
+                    crate::vcs::branches::open(this, window, cx);
+                }));
 
         // Run configuration selector.
         let configs = self.run_configs.clone();
@@ -531,7 +514,8 @@ impl Workspace {
                     .gap_3()
                     .flex_1()
                     .min_w_0()
-                    .when_some(task, |el, task| el.child(task)),
+                    .when_some(task, |el, task| el.child(task))
+                    .children(crate::vcs::operations::render_progress(self, cx)),
             )
             .child(lsp)
             .when_some(cursor, |el, cursor| {

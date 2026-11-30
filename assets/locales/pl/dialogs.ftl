@@ -77,3 +77,18 @@ dialogs-rename-no-symbol = Umieść kursor na symbolu, aby zmienić jego nazwę.
 dialogs-rename-error-empty = Podaj nazwę.
 dialogs-rename-error-invalid = To nie jest poprawny identyfikator.
 dialogs-rename-error-keyword = Słowo kluczowe nie może być nazwą.
+
+## Właściwości punktu przerwania (etap 10)
+dialogs-breakpoint-title = Punkt przerwania w { $file }:{ $line }
+dialogs-breakpoint-enabled = Włączony
+dialogs-breakpoint-condition = Warunek
+dialogs-breakpoint-condition-placeholder = np. count > 10
+dialogs-breakpoint-condition-hint = Zatrzymaj tylko wtedy, gdy to wyrażenie jest prawdziwe.
+dialogs-breakpoint-hit = Liczba trafień
+dialogs-breakpoint-hit-placeholder = np. 5, >= 3, % 2
+dialogs-breakpoint-hit-hint = Zatrzymaj tylko przy tych trafieniach (składnia zależy od debuggera).
+dialogs-breakpoint-log = Komunikat logu
+dialogs-breakpoint-log-placeholder = np. user = {"{"}user.name{"}"}
+dialogs-breakpoint-log-hint = Zamiast zatrzymywać, wypisz ten komunikat w konsoli debugowania; wyrażenia w nawiasach klamrowych są obliczane.
+dialogs-breakpoint-remove = Usuń
+dialogs-breakpoint-save = Zapisz
