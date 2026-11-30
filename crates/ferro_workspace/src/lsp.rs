@@ -50,6 +50,7 @@ pub fn options_from(settings: &LspSettings, install_dir: PathBuf) -> LspOptions 
                 )
             })
             .collect(),
+        command_provider: Some(crate::extensions::lsp_command_provider()),
     }
 }
 

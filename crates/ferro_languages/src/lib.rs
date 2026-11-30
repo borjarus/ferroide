@@ -28,7 +28,7 @@ mod builtin {
 }
 
 pub use manifest::LanguageManifest;
-pub use registry::{LanguagePack, LanguageRegistry, PackError};
+pub use registry::{LanguagePack, LanguageRegistry, PackError, pack_from_files};
 pub use service::{SymbolSearch, SyntaxLanguageService, file_symbols};
 
 #[cfg(test)]

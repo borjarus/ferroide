@@ -671,6 +671,35 @@ pub fn command_items(
             },
         ));
     }
+    // Stage 11: actions of extensions, by `ext:<extension>/<action>`.
+    let base = scored.len() + ACTIONS.len();
+    for (ix, (ext, action)) in crate::extensions::manager()
+        .actions()
+        .into_iter()
+        .enumerate()
+    {
+        let title: SharedString = crate::extensions::action_title(&ext, &action).into();
+        let id = crate::extensions::intern(&format!("ext:{}/{}", ext.id(), action.id));
+        let Some(m) = fuzzy_match(query, &title) else {
+            continue;
+        };
+        let recent_ix = recent.iter().position(|r| *r == id);
+        scored.push((
+            m.score,
+            base + ix,
+            QuickOpenItem::Command {
+                id,
+                title,
+                category: ext.manifest.name.clone().into(),
+                shortcut: action
+                    .keys
+                    .as_deref()
+                    .map(|k| SharedString::from(display_keystroke(k))),
+                positions: m.positions,
+                recent: recent_ix.is_some(),
+            },
+        ));
+    }
     let empty = query.trim().is_empty();
     scored.sort_by(|a, b| {
         let rank = |item: &QuickOpenItem| match item {
@@ -1276,7 +1305,18 @@ impl QuickOpen {
                 };
                 // Dispatch from the workspace, where the handlers live.
                 workspace.read(cx).focus_handle(cx).focus(window, cx);
-                if let Some(action) = crate::actions::build(id, cx) {
+                if let Some((extension, action)) = id
+                    .strip_prefix("ext:")
+                    .and_then(|rest| rest.split_once('/'))
+                {
+                    window.dispatch_action(
+                        Box::new(crate::extensions::RunExtensionAction {
+                            extension: extension.to_string(),
+                            action: action.to_string(),
+                        }),
+                        cx,
+                    );
+                } else if let Some(action) = crate::actions::build(id, cx) {
                     window.dispatch_action(action, cx);
                 }
             }

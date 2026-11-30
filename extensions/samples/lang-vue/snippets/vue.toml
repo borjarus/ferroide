@@ -1,0 +1,29 @@
+[[snippet]]
+prefix = "vbase"
+description = "Single-file component (script setup, TypeScript)"
+body = """<script setup lang="ts">
+$0
+</script>
+
+<template>
+  <div>${1}</div>
+</template>
+
+<style scoped>
+</style>
+"""
+
+[[snippet]]
+prefix = "vprops"
+description = "defineProps with TypeScript types"
+body = "const props = defineProps<{\n  ${1:name}: ${2:string}\n}>()"
+
+[[snippet]]
+prefix = "vref"
+description = "A reactive ref"
+body = "const ${1:name} = ref(${2:value})"
+
+[[snippet]]
+prefix = "vfor"
+description = "v-for with a key"
+body = "<${1:div} v-for=\"${2:item} in ${3:items}\" :key=\"${2:item}.id\">${0}</${1:div}>"

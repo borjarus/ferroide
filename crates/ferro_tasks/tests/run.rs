@@ -16,6 +16,7 @@ fn service(root: &Path, env: Vec<(String, String)>) -> TaskRunService {
         roots: vec![root.to_path_buf()],
         max_temporary: 5,
         env,
+        templates: Vec::new(),
     })
     .unwrap()
 }

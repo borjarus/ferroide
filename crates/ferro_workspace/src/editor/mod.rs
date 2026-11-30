@@ -676,6 +676,27 @@ impl EditorPanel {
         self.state().map(|s| s.read(cx).selected_range())
     }
 
+    /// The selected text; `None` for a caret or an unloaded file.
+    pub fn selected_text(&self, cx: &App) -> Option<String> {
+        let state = self.state()?.read(cx);
+        let range = state.selected_range();
+        if range.is_empty() {
+            return None;
+        }
+        let text = state.value();
+        text.get(range).map(str::to_string)
+    }
+
+    /// Replace the selection (or insert at the caret) as one undoable edit.
+    pub fn replace_selection(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(state) = self.state().cloned() {
+            state.update(cx, |state, cx| {
+                state.focus(window, cx);
+                state.replace(text, window, cx);
+            });
+        }
+    }
+
     /// Select a byte range.
     pub fn select(&mut self, range: Range<usize>, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(state) = self.state().cloned() {

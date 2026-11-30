@@ -13,6 +13,8 @@ mod chrome;
 pub mod debugging;
 pub mod dialogs;
 pub mod editor;
+pub mod extensions;
+pub mod extensions_page;
 pub mod find_in_files;
 pub mod keymap_page;
 pub mod languages;
@@ -33,6 +35,8 @@ mod tests;
 mod tests_debug;
 #[cfg(test)]
 mod tests_editor;
+#[cfg(test)]
+mod tests_extensions;
 #[cfg(test)]
 mod tests_files;
 #[cfg(test)]

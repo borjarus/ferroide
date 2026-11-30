@@ -793,3 +793,117 @@ the demo session) and the Debug tool window on the mock in
 - java-debug through jdtls.
 - Driving the window with a real adapter end to end (the window tests use
   the fake adapter).
+
+
+## Stage 11 — Extension system (milestone M4 "Beta")
+
+Two new crates. `ferro_extension_api` is the SDK: the WIT world
+(`wit/extension.wit`, package `ferro:extension@0.1.0`) and Rust bindings
+for guests built for `wasm32-wasip2`, with an `Extension` trait whose
+methods all have defaults and a `register_extension!` macro.
+`ferro_extensions` is the host, with no GUI dependency: manifests
+(`extension.toml`), the component runtime on wasmtime, permissions, the
+manager of built-in, installed and development extensions, signed
+packages, the Git-based registry and the `ferro-ext` CLI. The guide for
+authors is [extensions.md](extensions.md).
+
+| Plan item | Delivered |
+|---|---|
+| Host: `wasmtime` + Component Model, API in WIT | ✔ wasmtime **36 LTS** (the line tree-sitter's optional `wasm` feature uses, so there is one wasmtime); `bindgen!` over the SDK's WIT; WASI 0.2 with no preopened folders, environment, arguments or sockets; stdout dropped, stderr kept to report panics. Components are compiled on their first call (lazy activation, never at startup) on a worker thread per extension |
+| Registration of Language Packs | ✔ `languages = [...]` folders with `language.toml` + queries, added after the built-in packs and before the user's own; packs use linked grammars (see deviations) |
+| LSP / DAP adapters | ✔ `[[language_servers]]` (added to the packs they serve) and `[[debug_adapters]]`, with a static command or `from_extension = true` — the component's `language-server-command` / `debug-adapter-command`, reached through new hooks: `ferro_lsp::CommandProvider` in `LspOptions` and `ferro_dap::AdapterProvider` in `DapOptions` (the user's `[lsp.servers]` / `[debugger.adapters]` overrides win) |
+| Actions | ✔ `[[actions]]` run the component's `run-action` with the project, active file, language, selection and caret; the outcome can notify, replace the selection, open a location and refresh panels. Listed in the Command Palette (category = extension name) and bindable from the manifest (`keys`), never over a built-in binding |
+| Themes, snippets, run templates | ✔ GPUI Kit theme files (listed in Settings → Appearance → Theme); `[[snippets]]` in completion by prefix (expanded with the LSP snippet → text conversion of Stage 6); `[[run_templates]]` offered when a marker file is in the project root |
+| Data-driven panels (no GUI code) | ✔ `[[panels]]`: the component returns rows (id, parent, label, detail, icon, location, expanded); FerroIDE renders them in the new **Extensions** tool window (right dock) — tree, keyboard navigation, refresh, a row with a location opens it, others call `panel-activate` |
+| Permissions: network, processes, file system, with user approval | ✔ `[permissions] filesystem = none/read/write` (the project only, `..` and links out refused), `process = [programs]` (a bare name from `PATH`; paths only with `*`), `network = [hosts]` (`*.domain` patterns; downloads through the system `curl`, redirects only with `*`). Effective = declared ∩ approved; built-in extensions are trusted. Approval in Settings → Extensions (or by installing from the registry, whose row lists the permissions); an update asking for more waits for approval |
+| Memory and time limits | ✔ `StoreLimits` (default 64 MiB, trap on growth failure) and epoch interruption (default 5 s per call), both in `[extensions]`; host calls (process, download) have their own 30 s limit |
+| An extension crash does not affect the IDE | ✔ a trap (panic, limit) discards the instance and the next call reloads it; three faults in five minutes disable it until **Enable Again**; a stuck host call is abandoned after the call's time plus 60 s; panics in host functions are caught on the worker thread. The IDE sees an error and shows a notification |
+| Registry: index in a Git repository, package signatures, background updates | ✔ `index.toml` in a Git repository (shallow clone under `<data>/extensions/registry/`, refreshed with `git fetch`); packages are deterministic `.ferroext` (gzipped tar) files checked by SHA-256 and an Ed25519 signature over it against `[extensions] trusted_keys`; unpacking refuses links and paths out. Background check a minute after start and every `update_interval_hours`: updates that need no new permissions install, the others are listed |
+| SDK: crate, project template, documentation | ✔ `ferro_extension_api`, `extensions/template/` (builds with `ferro-ext build`), [extensions.md](extensions.md); `ferro-ext build / check / pack / keygen / publish` |
+
+Window: **Settings → Extensions** (Installed: origin, contributions,
+permissions with Approve / Revoke, enable switch, Uninstall, last fault
+with Enable Again; Registry: install / update with the permissions
+shown), **File ▸ Extensions** (Extensions…, Install from File…, Install
+from Folder… — a development folder used in place, Check for Updates,
+Reload), the **Extensions** tool window, EN/PL strings. Settings: a new
+`[extensions]` section (`registry`, `trusted_keys`, `allow_unsigned`,
+`auto_update`, `update_interval_hours`, `memory_limit_mb`,
+`call_time_limit_ms`, `settings.<id>` read by the `setting` host
+function). The settings no longer reset an unknown theme name (it may
+belong to an extension); an unknown theme still falls back to Ferro Dark
+when applied.
+
+**Definition of Done — milestone M4 "Beta":**
+
+| Criterion | How it is checked | Result |
+|---|---|---|
+| Three sample extensions: a language, a theme, a tool | `extensions/samples/`: **lang-vue** (Vue single-file components on the HTML grammar with TypeScript/JavaScript/CSS injected by `lang`, structure, 4 snippets, a Vite run template, the Vue language server), **dusk-theme** (Ferro Dusk), **toolbox** (component: 8 text actions — sort lines, case changes, Base64, insert date — and a Project Statistics panel reading the project). `ferro_extensions/tests/manager.rs` installs each and checks what it contributes (TypeScript highlighted inside `<script lang="ts">`, the toolbox's actions and panel against a real folder); `ferro_workspace/src/tests_extensions.rs` runs a toolbox action on an editor's selection and opens its panel in the window | ✔ |
+| At least five built-in Language Packs migrated to the extension format | Lua, Ruby, Bash, SQL and YAML moved from `languages/` to `extensions/builtin/lang-*/` (manifest + queries unchanged), embedded by `ferro_extensions/build.rs` and added through the manager; detection and query compilation tested in `manager.rs`, `ferro_languages` tests load the same folders | ✔ 5 |
+
+Tests: `ferro_extensions` — 4 unit tests (permission intersection,
+program and host matching, project paths), 8 runtime tests against the
+`probe` test component (`tests/fixtures/probe`: every export and host
+function; laziness, state, the sandbox without ambient access, approved
+permissions limited to the project, a panic, an endless loop, a memory
+hog, disabling after repeated faults and reset), 7 manager tests
+(built-in packs, samples and template valid, approval of a language
+server, themes, the toolbox, the registry in a temporary Git repository
+with signatures, tampering, an untrusted key, an unsigned package, a
+silent update and one waiting for new permissions, deterministic packages
+and safe unpacking); the toolbox's own unit test; `ferro_settings`,
+`ferro_languages` updated; in `ferro_workspace`, 5 window tests in
+`tests_extensions.rs` (built-in packs, a toolbox action on the editor's
+selection and in the Command Palette, the Extensions tool window, Vue
+snippets in completion and run templates, the Settings page). All of
+`ferro_workspace` (214 tests), `ferro_extensions`, `ferro_languages`,
+`ferro_lsp`, `ferro_dap`, `ferro_tasks`, `ferro_settings`, `ferro_index`,
+`ferro_keymap`, `ferro_i18n` and `ferro_ui` pass on Windows 11 here;
+clippy with `-D warnings` is clean.
+
+The components are built by the tests themselves (`cargo build --target
+wasm32-wasip2`, into `target/extensions`); without the target the tests
+that need a component are skipped unless `FERRO_EXT_REQUIRE` is set. The
+target is now in `rust-toolchain.toml`, and a new CI job `extensions`
+runs with `FERRO_EXT_REQUIRE`.
+
+### Deviations from the plan
+
+- **No WebAssembly grammars.** Packs in extensions use grammars linked
+  into FerroIDE. tree-sitter's WASM grammars need a parser with a wasm
+  store, and GPUI Kit's highlighter creates its own parsers; a new
+  language whose grammar is not linked gets detection, comments,
+  brackets, indentation and its language server, but no highlighting. The
+  same wasmtime line was chosen so WASM grammars can be added later.
+- **Approval is all or nothing per extension** (what it declares), not
+  per permission; Revoke takes all back.
+- **Built-in extensions are data only** and trusted; they can be disabled,
+  not uninstalled.
+- **Extension changes apply at once, but** language servers of a newly
+  enabled language start only in projects opened afterwards (open
+  projects keep the registry they started with), and a disabled
+  extension's theme stays registered until restart (the current theme
+  falls back to Ferro Dark if it disappears).
+- **Downloads use the system `curl`** (`http-get`, `https` archives in
+  the index) instead of an HTTP client crate; the registry itself is
+  fetched with `git`.
+- **No compiled-component cache**: a component is compiled on its first
+  call in each run (≈0.1–0.5 s for the samples); wasmtime's deserialize
+  is `unsafe`, which the workspace denies.
+- **There is no public FerroIDE registry yet**: `[extensions] registry`
+  is empty by default; any Git repository made with `ferro-ext publish`
+  works.
+- **Extension debug adapters** are used by run configurations that name
+  them (`[debug] adapter = "<id>"`); `languages` in `[[debug_adapters]]`
+  does not choose them automatically.
+- **Panels** are one Extensions tool window with a button per panel, not
+  a tool window per panel.
+
+### Open items
+
+- WebAssembly grammars (a wasm store for GPUI Kit's parsers).
+- A public registry repository and FerroIDE's publisher key.
+- Running the `extensions` CI job on GitHub (it has not run yet) and the
+  Unix paths of `run-process` and `http-get`.
+- Per-permission approval and a dialog at install time for packages from
+  disk.

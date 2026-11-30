@@ -1,0 +1,24 @@
+id = "my-extension"
+name = "My Extension"
+version = "0.1.0"
+api = "0.1"
+description = "What it does, in one sentence."
+authors = ["Your Name"]
+license = "MIT"
+categories = ["tool"]
+# The component `ferro-ext build` produces.
+wasm = "extension.wasm"
+
+# Ask only for what the extension needs; the user approves it.
+# [permissions]
+# filesystem = "read"            # none, read, write — the project's files
+# process = ["git"]              # programs it may run
+# network = ["api.example.com"]  # hosts it may download from
+
+[[actions]]
+id = "hello"
+title = "Say Hello"
+
+[[panels]]
+id = "main"
+title = "My Panel"

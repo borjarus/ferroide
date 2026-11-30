@@ -1,0 +1,10 @@
+# Sample extension: a theme. Data only — no code, no permissions.
+id = "dusk-theme"
+name = "Ferro Dusk Theme"
+version = "1.0.0"
+api = "0.1"
+description = "A dark theme with indigo surfaces and amber accents."
+authors = ["FerroIDE"]
+license = "Apache-2.0 OR MIT"
+categories = ["theme"]
+themes = ["themes/dusk.json"]

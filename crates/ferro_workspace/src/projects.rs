@@ -106,8 +106,14 @@ pub fn project_services_with(
         language: language.clone(),
         search: Some(services.search.clone()),
     });
+    let roots = ferro_services::ProjectService::roots(&*project);
     services.run = Arc::new(ferro_tasks::TaskRunService::new(ferro_tasks::RunOptions {
-        roots: ferro_services::ProjectService::roots(&*project),
+        // Stage 11: run templates of extensions.
+        templates: roots
+            .first()
+            .map(|root| crate::extensions::run_templates(root))
+            .unwrap_or_default(),
+        roots,
         ..Default::default()
     })?);
     // Git when the first root is in a repository.

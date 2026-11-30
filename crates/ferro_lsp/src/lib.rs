@@ -30,4 +30,7 @@ pub mod testing;
 pub mod uri;
 
 pub use server::{LanguageServer, Launcher, ServerConfig, Transport};
-pub use service::{LspLanguageService, LspOptions, ProcessLauncher, RootsFn, ServerSettings};
+pub use service::{
+    CommandProvider, LspLanguageService, LspOptions, ProcessLauncher, ProvidedCommand, RootsFn,
+    ServerSettings,
+};

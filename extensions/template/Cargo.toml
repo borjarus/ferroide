@@ -1,0 +1,28 @@
+# FerroIDE extension template. Copy this folder, rename the package and the
+# id in extension.toml, then:
+#
+#   rustup target add wasm32-wasip2
+#   cargo run -p ferro_extensions --bin ferro-ext -- build path/to/your-extension
+#
+# and in FerroIDE: Extensions → Install from Folder… (development mode).
+[package]
+name = "my-extension"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+# Outside the FerroIDE repository, use a git dependency instead:
+# ferro_extension_api = { git = "https://github.com/ferroide/ferroide" }
+ferro_extension_api = { path = "../../crates/ferro_extension_api" }
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+codegen-units = 1
+
+[workspace]

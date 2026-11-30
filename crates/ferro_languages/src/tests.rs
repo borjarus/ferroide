@@ -4,9 +4,22 @@ use ferro_syntax::QueryKind;
 
 use crate::{LanguageManifest, LanguageRegistry};
 
+/// The built-in packs plus the packs of the built-in extensions
+/// (`extensions/builtin/*/languages/`), which the IDE adds through
+/// `ferro_extensions`.
+fn with_extension_packs() -> LanguageRegistry {
+    let mut registry = LanguageRegistry::builtin();
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../extensions/builtin");
+    for entry in std::fs::read_dir(root).unwrap().flatten() {
+        let errors = registry.load_dir(&entry.path().join("languages"));
+        assert!(errors.is_empty(), "{errors:?}");
+    }
+    registry
+}
+
 #[test]
 fn every_builtin_pack_loads_and_compiles() {
-    let registry = LanguageRegistry::builtin();
+    let registry = with_extension_packs();
     let ids: Vec<&str> = registry.packs().map(|p| p.id()).collect();
     assert!(
         registry.visible_packs().count() >= 15,
@@ -47,7 +60,7 @@ fn every_builtin_pack_loads_and_compiles() {
 
 #[test]
 fn grammars_are_built_on_first_use() {
-    let registry = LanguageRegistry::builtin();
+    let registry = with_extension_packs();
     assert_eq!(registry.loaded_count(), 0);
     let python = registry.get("python").unwrap();
     assert!(!python.is_loaded());
@@ -60,7 +73,7 @@ fn grammars_are_built_on_first_use() {
 
 #[test]
 fn detection_by_name_extension_shebang_and_modeline() {
-    let registry = LanguageRegistry::builtin();
+    let registry = with_extension_packs();
     let id = |path: &str, head: Option<&str>| {
         registry
             .detect(Path::new(path), head)
@@ -98,7 +111,7 @@ fn detection_by_name_extension_shebang_and_modeline() {
 
 #[test]
 fn aliases_resolve() {
-    let registry = LanguageRegistry::builtin();
+    let registry = with_extension_packs();
     for (alias, id) in [
         ("js", "javascript"),
         ("ts", "typescript"),
@@ -145,7 +158,7 @@ queries = ["highlights.scm", "folds.scm"]
     )
     .unwrap();
 
-    let mut registry = LanguageRegistry::builtin();
+    let mut registry = with_extension_packs();
     let errors = registry.load_dir(dir.path());
     assert_eq!(errors.len(), 1, "{errors:?}");
     let python = registry.detect_path(Path::new("x.pyx")).unwrap();

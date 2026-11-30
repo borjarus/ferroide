@@ -10,8 +10,8 @@
 
 use std::{
     collections::HashMap,
-    path::Path,
-    sync::{Arc, Mutex, OnceLock},
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex, OnceLock, RwLock},
 };
 
 use ferro_languages::{LanguageManifest, LanguageRegistry};
@@ -31,30 +31,48 @@ use gpui_kit::{
 /// The language id GPUI Kit's editor uses for files without a pack.
 pub const PLAIN_TEXT: &str = "text";
 
-static REGISTRY: OnceLock<Arc<LanguageRegistry>> = OnceLock::new();
+static REGISTRY: RwLock<Option<Arc<LanguageRegistry>>> = RwLock::new(None);
+static USER_DIR: RwLock<Option<PathBuf>> = RwLock::new(None);
 
-/// The packs of this process: set by [`init`]; the built-in packs before
-/// that (tests, the storybook).
+/// The packs of this process: set by [`init`] (and [`rebuild`] when
+/// extensions change); before that (tests, the storybook) the built-in
+/// packs and those of the built-in extensions.
 pub fn registry() -> Arc<LanguageRegistry> {
-    REGISTRY
-        .get()
-        .cloned()
-        .unwrap_or_else(LanguageRegistry::shared_builtin)
+    if let Some(registry) = REGISTRY.read().unwrap_or_else(|e| e.into_inner()).clone() {
+        return registry;
+    }
+    let mut slot = REGISTRY.write().unwrap_or_else(|e| e.into_inner());
+    slot.get_or_insert_with(|| Arc::new(build(None))).clone()
 }
 
-/// Load the packs (built-in, then `user_dir` replacing packs of the same id)
-/// and register them with the editor. Call once at startup.
-pub fn init(user_dir: Option<&Path>, cx: &mut App) {
-    let registry = REGISTRY.get_or_init(|| {
-        let mut registry = LanguageRegistry::builtin();
-        if let Some(dir) = user_dir {
-            for err in registry.load_dir(dir) {
-                tracing::warn!("language pack: {err}");
-            }
+/// Built-in packs, then the packs of enabled extensions, then the user's
+/// packs from `user_dir`; a later pack replaces one with the same id.
+fn build(user_dir: Option<&Path>) -> LanguageRegistry {
+    let mut registry = LanguageRegistry::builtin();
+    crate::extensions::manager().extend_registry(&mut registry);
+    if let Some(dir) = user_dir {
+        for err in registry.load_dir(dir) {
+            tracing::warn!("language pack: {err}");
         }
-        Arc::new(registry)
-    });
-    register_with_editor(registry, cx);
+    }
+    registry
+}
+
+/// Load the packs and register them with the editor. Call at startup,
+/// after the extensions are loaded.
+pub fn init(user_dir: Option<&Path>, cx: &mut App) {
+    *USER_DIR.write().unwrap_or_else(|e| e.into_inner()) = user_dir.map(Path::to_path_buf);
+    rebuild(cx);
+}
+
+/// Build the registry again (extensions changed) and register it with the
+/// editor. Open editors keep their language; projects opened afterwards
+/// use the new packs for their language servers too.
+pub fn rebuild(cx: &mut App) {
+    let user_dir = USER_DIR.read().unwrap_or_else(|e| e.into_inner()).clone();
+    let registry = Arc::new(build(user_dir.as_deref()));
+    *REGISTRY.write().unwrap_or_else(|e| e.into_inner()) = Some(registry.clone());
+    register_with_editor(&registry, cx);
 }
 
 /// Register every pack with GPUI Kit's highlighter and editing rules.

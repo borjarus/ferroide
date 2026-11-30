@@ -60,6 +60,7 @@ pub fn options(roots: &[PathBuf], cx: &App) -> DapOptions {
                 )
             })
             .collect(),
+        provider: Some(crate::extensions::dap_adapter_provider()),
         ..Default::default()
     }
 }

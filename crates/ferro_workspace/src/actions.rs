@@ -187,6 +187,12 @@ gpui_kit::actions!(
         ToggleBreakpointEnabled,
         MuteBreakpoints,
         InstallDebugger,
+        ToggleExtensions,
+        ShowExtensions,
+        InstallExtensionFromFile,
+        InstallExtensionFromFolder,
+        CheckExtensionUpdates,
+        ReloadExtensions,
     ]
 );
 

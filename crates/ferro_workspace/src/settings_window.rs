@@ -40,13 +40,15 @@ pub enum SettingsPage {
     Appearance,
     Editor,
     Keymap,
+    Extensions,
 }
 
 impl SettingsPage {
-    pub const ALL: [SettingsPage; 3] = [
+    pub const ALL: [SettingsPage; 4] = [
         SettingsPage::Appearance,
         SettingsPage::Editor,
         SettingsPage::Keymap,
+        SettingsPage::Extensions,
     ];
 
     pub fn title_key(self) -> &'static str {
@@ -54,6 +56,7 @@ impl SettingsPage {
             SettingsPage::Appearance => "settings-page-appearance",
             SettingsPage::Editor => "settings-page-editor",
             SettingsPage::Keymap => "settings-page-keymap",
+            SettingsPage::Extensions => "settings-page-extensions",
         }
     }
 
@@ -62,6 +65,7 @@ impl SettingsPage {
             SettingsPage::Appearance => FerroIcon::ThemeDark,
             SettingsPage::Editor => FerroIcon::FileCode,
             SettingsPage::Keymap => FerroIcon::Keyboard,
+            SettingsPage::Extensions => FerroIcon::Extension,
         }
     }
 }
@@ -180,11 +184,20 @@ impl SettingKey {
     pub fn kind(self) -> FieldKind {
         use SettingKey::*;
         match self {
-            Theme => FieldKind::Choice(vec![
-                (themes::FERRO_DARK, tr("action-theme-dark")),
-                (themes::FERRO_LIGHT, tr("action-theme-light")),
-                (themes::HIGH_CONTRAST, tr("action-theme-high-contrast")),
-            ]),
+            Theme => FieldKind::Choice(
+                [
+                    (themes::FERRO_DARK, tr("action-theme-dark")),
+                    (themes::FERRO_LIGHT, tr("action-theme-light")),
+                    (themes::HIGH_CONTRAST, tr("action-theme-high-contrast")),
+                ]
+                .into_iter()
+                .chain(
+                    crate::extensions::extension_theme_names()
+                        .into_iter()
+                        .map(|name| (name, SharedString::from(name))),
+                )
+                .collect(),
+            ),
             Language => FieldKind::Choice(
                 Locale::ALL
                     .iter()
@@ -268,7 +281,10 @@ impl SettingKey {
             (_, v) => v,
         };
         match (self, value) {
-            (Theme, SettingValue::Choice(v)) if themes::ALL.contains(&v.as_str()) => {
+            (Theme, SettingValue::Choice(v))
+                if themes::ALL.contains(&v.as_str())
+                    || crate::extensions::extension_theme_names().contains(&v.as_str()) =>
+            {
                 s.appearance.theme = v
             }
             (UiFontSize, SettingValue::Number(n)) => s.appearance.ui_font_size = n as f32,
@@ -339,6 +355,7 @@ pub struct SettingsWindow {
     page: SettingsPage,
     search: Entity<InputState>,
     keymap: Entity<KeymapPage>,
+    extensions: Entity<crate::extensions_page::ExtensionsPage>,
     focus_handle: FocusHandle,
     _subscriptions: Vec<Subscription>,
 }
@@ -348,12 +365,14 @@ impl SettingsWindow {
         let search =
             cx.new(|cx| InputState::new(window, cx).placeholder(tr("settings-search-placeholder")));
         let keymap = cx.new(|cx| KeymapPage::new(window, cx));
+        let extensions = cx.new(crate::extensions_page::ExtensionsPage::new);
         let subscriptions = vec![cx.subscribe(&search, |_, _, _: &InputEvent, cx| cx.notify())];
         Self {
             draft: AppState::settings(cx).clone(),
             page,
             search,
             keymap,
+            extensions,
             focus_handle: cx.focus_handle(),
             _subscriptions: subscriptions,
         }
@@ -374,6 +393,10 @@ impl SettingsWindow {
 
     pub fn keymap_page(&self) -> &Entity<KeymapPage> {
         &self.keymap
+    }
+
+    pub fn extensions_page(&self) -> &Entity<crate::extensions_page::ExtensionsPage> {
+        &self.extensions
     }
 
     pub fn set(&mut self, key: SettingKey, value: SettingValue, cx: &mut Context<Self>) {
@@ -612,7 +635,7 @@ impl Render for SettingsWindow {
             )
             .children(SettingsPage::ALL.into_iter().map(|page| {
                 let count = results.iter().filter(|k| k.page() == page).count()
-                    + (page == SettingsPage::Keymap) as usize;
+                    + matches!(page, SettingsPage::Keymap | SettingsPage::Extensions) as usize;
                 Button::new(SharedString::from(format!("page-{}", page.title_key())))
                     .ghost()
                     .small()
@@ -684,6 +707,9 @@ impl Render for SettingsWindow {
             }
             if self.page == SettingsPage::Keymap {
                 body = body.child(div().h(px(420.)).child(self.keymap.clone()));
+            }
+            if self.page == SettingsPage::Extensions {
+                body = body.child(self.extensions.clone());
             }
         }
 

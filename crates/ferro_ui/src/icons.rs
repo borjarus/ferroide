@@ -109,10 +109,15 @@ pub enum FerroIcon {
     Watch,
     NewFile,
     Checklist,
+    // Extensions
+    Extension,
+    Chart,
+    Permission,
+    Download,
 }
 
 impl FerroIcon {
-    pub const ALL: [FerroIcon; 98] = [
+    pub const ALL: [FerroIcon; 102] = [
         FerroIcon::Project,
         FerroIcon::Commit,
         FerroIcon::Structure,
@@ -211,6 +216,10 @@ impl FerroIcon {
         FerroIcon::Watch,
         FerroIcon::NewFile,
         FerroIcon::Checklist,
+        FerroIcon::Extension,
+        FerroIcon::Chart,
+        FerroIcon::Permission,
+        FerroIcon::Download,
     ];
 
     pub fn name(self) -> IconName {
@@ -314,6 +323,10 @@ impl FerroIcon {
             Watch => IconName::Eye,
             NewFile => IconName::FilePlus,
             Checklist => IconName::ListChecks,
+            Extension => IconName::Puzzle,
+            Chart => IconName::ChartColumn,
+            Permission => IconName::ShieldCheck,
+            Download => IconName::Download,
         }
     }
 

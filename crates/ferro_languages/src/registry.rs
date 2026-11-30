@@ -19,6 +19,28 @@ use crate::{
     manifest::{GrammarSource, LanguageManifest},
 };
 
+/// Load a pack from its files: `language.toml` and `.scm` queries, by file
+/// name (an extension's pack, read from its package).
+pub fn pack_from_files(
+    origin: &str,
+    files: &[(String, String)],
+) -> Result<(LanguageManifest, Vec<(String, String)>), PackError> {
+    let manifest = files
+        .iter()
+        .find(|(name, _)| name == "language.toml")
+        .ok_or_else(|| PackError::Io(format!("{origin}: no language.toml")))?;
+    let manifest = LanguageManifest::parse(&manifest.1).map_err(|e| PackError::Manifest {
+        path: format!("{origin}/language.toml"),
+        error: e.to_string(),
+    })?;
+    let queries = files
+        .iter()
+        .filter(|(name, _)| name.ends_with(".scm"))
+        .cloned()
+        .collect();
+    Ok((manifest, queries))
+}
+
 /// Why a pack could not be loaded or its grammar built.
 #[derive(Debug, thiserror::Error)]
 pub enum PackError {
@@ -28,7 +50,7 @@ pub enum PackError {
     NoGrammar(String),
     #[error("{pack}: unknown built-in grammar {grammar:?}")]
     UnknownGrammar { pack: String, grammar: String },
-    #[error("{pack}: WebAssembly grammars ({file}) need the extension host (Stage 11)")]
+    #[error("{pack}: WebAssembly grammars ({file}) are not supported yet")]
     WasmUnsupported { pack: String, file: String },
     #[error("{pack}: grammar from {git} must be built into a WebAssembly file first")]
     GitUnsupported { pack: String, git: String },
@@ -310,6 +332,24 @@ impl LanguageRegistry {
                 self.by_file_name.insert(name.clone(), index);
             }
         }
+    }
+
+    /// Add a language server to the pack `language` (replacing a server
+    /// with the same id): servers contributed by extensions. Returns
+    /// whether the pack exists.
+    pub fn add_language_server(
+        &mut self,
+        language: &str,
+        server: crate::manifest::LanguageServerManifest,
+    ) -> bool {
+        let Some(pack) = self.get(language).cloned() else {
+            return false;
+        };
+        let mut manifest = pack.manifest.clone();
+        manifest.language_servers.retain(|s| s.id != server.id);
+        manifest.language_servers.push(server);
+        self.add(manifest, pack.dir.clone(), pack.files.clone());
+        true
     }
 
     /// Load every pack in `dir` (one folder per pack, each with a

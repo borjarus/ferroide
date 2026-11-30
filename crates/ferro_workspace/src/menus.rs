@@ -133,6 +133,17 @@ pub fn build(cx: &App) -> Vec<Menu> {
                 item("ferro::OpenSettings", cx),
                 item("ferro::OpenKeymapSettings", cx),
                 item("ferro::OpenSettingsFile", cx),
+                // Stage 11: File ▸ Extensions.
+                Some(MenuItem::submenu(menu(
+                    "menu-extensions",
+                    vec![
+                        item("ferro::ShowExtensions", cx),
+                        item("ferro::InstallExtensionFromFile", cx),
+                        item("ferro::InstallExtensionFromFolder", cx),
+                        item("ferro::CheckExtensionUpdates", cx),
+                        item("ferro::ReloadExtensions", cx),
+                    ],
+                ))),
                 sep(),
                 item("ferro::Quit", cx),
             ],

@@ -1,0 +1,75 @@
+# Sample extension: a tool. Code in a WebAssembly component (src/lib.rs):
+# text actions on the selection and a data-driven panel with statistics of
+# the project's files, which needs read access to the project.
+id = "toolbox"
+name = "Toolbox"
+version = "1.0.0"
+api = "0.1"
+description = "Text actions (sort lines, change case, Base64, insert date) and a Project Statistics panel."
+authors = ["FerroIDE"]
+license = "Apache-2.0 OR MIT"
+repository = "https://github.com/ferroide/ferroide"
+categories = ["tool"]
+wasm = "extension.wasm"
+
+[permissions]
+filesystem = "read"
+
+[[actions]]
+id = "sort-lines"
+title = "Sort Lines"
+titles = { pl = "Sortuj wiersze" }
+keys = "ctrl-alt-shift-o"
+
+[[actions]]
+id = "upper-case"
+title = "To Upper Case"
+titles = { pl = "Na wielkie litery" }
+
+[[actions]]
+id = "lower-case"
+title = "To Lower Case"
+titles = { pl = "Na małe litery" }
+
+[[actions]]
+id = "snake-case"
+title = "To snake_case"
+titles = { pl = "Na snake_case" }
+
+[[actions]]
+id = "camel-case"
+title = "To camelCase"
+titles = { pl = "Na camelCase" }
+
+[[actions]]
+id = "base64-encode"
+title = "Base64 Encode"
+titles = { pl = "Koduj Base64" }
+
+[[actions]]
+id = "base64-decode"
+title = "Base64 Decode"
+titles = { pl = "Dekoduj Base64" }
+
+[[actions]]
+id = "insert-date"
+title = "Insert Date"
+titles = { pl = "Wstaw datę" }
+
+[[panels]]
+id = "stats"
+title = "Project Statistics"
+titles = { pl = "Statystyki projektu" }
+icon = "chart"
+
+[[run_templates]]
+name = "Make"
+command = "make"
+markers = ["Makefile", "makefile", "GNUmakefile"]
+kind = "make"
+
+[[run_templates]]
+name = "Just"
+command = "just"
+markers = ["justfile", "Justfile"]
+kind = "just"

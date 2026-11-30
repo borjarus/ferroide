@@ -76,6 +76,35 @@ pub struct ServerSettings {
     pub initialization_options: Option<Value>,
 }
 
+/// A command for a language server, computed when it starts: servers that
+/// extensions contribute with `from_extension = true`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProvidedCommand {
+    pub program: String,
+    pub args: Vec<String>,
+    pub env: Vec<(String, String)>,
+}
+
+/// Asks for the command of server `id` in `root`; `None` when the provider
+/// does not know the server.
+#[derive(Clone)]
+pub struct CommandProvider(
+    #[allow(clippy::type_complexity)]
+    pub  Arc<dyn Fn(&str, &Path) -> Option<Result<ProvidedCommand, String>> + Send + Sync>,
+);
+
+impl std::fmt::Debug for CommandProvider {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("CommandProvider")
+    }
+}
+
+impl PartialEq for CommandProvider {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct LspOptions {
     pub max_servers: usize,
@@ -84,6 +113,8 @@ pub struct LspOptions {
     /// `<data>/servers`: where the installer puts servers.
     pub install_dir: Option<PathBuf>,
     pub servers: HashMap<String, ServerSettings>,
+    /// Commands of servers computed by extensions.
+    pub command_provider: Option<CommandProvider>,
 }
 
 impl Default for LspOptions {
@@ -94,6 +125,7 @@ impl Default for LspOptions {
             power_save: false,
             install_dir: None,
             servers: HashMap::new(),
+            command_provider: None,
         }
     }
 }
@@ -522,7 +554,27 @@ impl Inner {
         manifest: &LanguageServerManifest,
     ) -> Result<Ready, String> {
         let generation = self.generation.fetch_add(1, Ordering::SeqCst);
-        let config = self.config(&slot.key, &slot.language, manifest);
+        let mut config = self.config(&slot.key, &slot.language, manifest);
+        let provider = self.options().command_provider.clone();
+        let overridden = self
+            .options()
+            .servers
+            .get(&manifest.id)
+            .is_some_and(|s| s.command.is_some());
+        if let Some(provider) = provider.filter(|_| !overridden) {
+            match (provider.0)(&manifest.id, &slot.key.root) {
+                Some(Ok(command)) => {
+                    config.command = PathBuf::from(command.program);
+                    config.args = command.args;
+                    config.env = command.env;
+                }
+                Some(Err(err)) => {
+                    tracing::warn!("{}: {err}", manifest.id);
+                    return Err(err);
+                }
+                None => {}
+            }
+        }
         let sink: EventSink = {
             let (weak, key) = (Arc::downgrade(self), slot.key.clone());
             Arc::new(move |event| {

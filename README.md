@@ -4,11 +4,12 @@ One universal IDE for every popular language — IntelliJ IDEA's ergonomics
 with Zed's speed — written entirely in Rust with a GPU-rendered interface,
 for Linux, Windows and macOS, including weaker computers.
 
-> **Status: Stage 10 of 14.** FerroIDE opens folders from disk with its
+> **Status: Stage 11 of 14.** FerroIDE opens folders from disk with its
 > own editor core, Language Packs and language servers, a persistent
-> project index, terminals, run configurations and test runners, Git, and
-> a debugger on the Debug Adapter Protocol (debugpy, CodeLLDB, lldb-dap,
-> GDB, Delve, js-debug, netcoredbg) — see the
+> project index, terminals, run configurations and test runners, Git, a
+> debugger on the Debug Adapter Protocol (debugpy, CodeLLDB, lldb-dap,
+> GDB, Delve, js-debug, netcoredbg), and sandboxed WebAssembly extensions
+> with a signed, Git-based registry ([docs/extensions.md](docs/extensions.md)) — see the
 > [plan](docs/FerroIDE_plan.md) and [status](docs/STATUS.md).
 
 ## Try it
@@ -44,9 +45,14 @@ crates/
   ferro_keymap/     action catalog and keymaps (no GUI)
   ferro_settings/   settings and persisted UI state (no GUI)
   ferro_i18n/       Fluent localization (no GUI)
+  ferro_extensions/ extension host (wasmtime), permissions, packages,
+                    registry; `ferro-ext` CLI (no GUI)
+  ferro_extension_api/ SDK for extensions (WIT world, Rust bindings)
   ferro_storybook/  component gallery
   ferro_perf/       performance spikes and generators
 assets/             themes and translations
+extensions/         built-in extensions, samples, template
+languages/          built-in Language Packs
 docs/               plan, ADRs, spike reports
 xtask/              `cargo xtask ci`, `cargo xtask spike`
 ```

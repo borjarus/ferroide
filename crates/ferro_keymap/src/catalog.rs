@@ -103,6 +103,23 @@ pub const ACTIONS: &[ActionDescriptor] = &[
         "action-open-keymap-settings",
         File,
     ),
+    a("ferro::ShowExtensions", "action-show-extensions", File),
+    a(
+        "ferro::InstallExtensionFromFile",
+        "action-install-extension-from-file",
+        File,
+    ),
+    a(
+        "ferro::InstallExtensionFromFolder",
+        "action-install-extension-from-folder",
+        File,
+    ),
+    a(
+        "ferro::CheckExtensionUpdates",
+        "action-check-extension-updates",
+        File,
+    ),
+    a("ferro::ReloadExtensions", "action-reload-extensions", File),
     a("ferro::Quit", "action-quit", File),
     // View
     a("ferro::FindAction", "action-find-action", View),
@@ -260,6 +277,11 @@ pub const ACTIONS: &[ActionDescriptor] = &[
     a(
         "ferro::ToggleServices",
         "action-toggle-services",
+        ToolWindows,
+    ),
+    a(
+        "ferro::ToggleExtensions",
+        "action-toggle-extensions",
         ToolWindows,
     ),
     // Editor tabs and splits

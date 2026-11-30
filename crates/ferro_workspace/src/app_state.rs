@@ -91,12 +91,17 @@ impl AppState {
             project_settings: Vec::new(),
             _config_watcher: config_watcher,
         });
+        // Extensions first: their themes and Language Packs.
+        crate::extensions::init(persist, cx);
         apply_appearance(cx);
-        // Language Packs: built in, plus `<config>/languages/<id>/`.
+        // Language Packs: built in, from extensions, plus
+        // `<config>/languages/<id>/`.
         let user_packs = persist.then(|| AppState::global(cx).paths.config_dir.join("languages"));
         crate::languages::init(user_packs.as_deref(), cx);
         let keymap = AppState::global(cx).keymap.clone();
         install_keymap(&keymap, None, cx);
+        crate::extensions::install_keybindings(cx);
+        crate::extensions::start_background_updates(cx);
         register_app_actions(cx);
         menus::install(cx);
     }
@@ -156,6 +161,7 @@ impl AppState {
             tracing::warn!("could not save settings: {err:#}");
         }
         crate::lsp::sync_options(cx);
+        crate::extensions::sync_settings(cx);
         cx.refresh_windows();
     }
 
@@ -192,6 +198,7 @@ pub fn reinstall_keymap(cx: &mut App) {
     );
     install_keymap(&keymap, Some(&previous), cx);
     cx.global_mut::<AppState>().keymap = keymap;
+    crate::extensions::install_keybindings(cx);
     menus::install(cx);
 }
 
@@ -316,6 +323,9 @@ pub fn reload_settings_from_disk(cx: &mut App) {
     }
     if loaded.lsp != old.lsp {
         crate::lsp::sync_options(cx);
+    }
+    if loaded.extensions != old.extensions {
+        crate::extensions::sync_settings(cx);
     }
     cx.refresh_windows();
 }

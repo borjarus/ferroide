@@ -1,0 +1,12 @@
+# A built-in Language Pack in the extension format (Stage 11). The grammar
+# is linked into FerroIDE (`[grammar] name`); the manifest and queries are
+# the extension's.
+id = "lang-sql"
+name = "SQL"
+version = "1.0.0"
+api = "0.1"
+description = "SQL language support: detection, highlighting, structure, folding, indentation and its language server."
+authors = ["FerroIDE"]
+license = "Apache-2.0 OR MIT"
+categories = ["language"]
+languages = ["languages/sql"]

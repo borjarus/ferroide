@@ -28,4 +28,4 @@ pub mod store;
 pub mod testing;
 pub mod transport;
 
-pub use service::{DapDebugService, DapOptions, strip_ansi};
+pub use service::{AdapterProvider, DapDebugService, DapOptions, strip_ansi};

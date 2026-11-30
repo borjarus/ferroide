@@ -1804,6 +1804,47 @@ impl Render for Workspace {
             .on_action(cx.listener(|this, _: &OpenKeymapSettings, window, cx| {
                 crate::settings_window::open(this, SettingsPage::Keymap, window, cx)
             }))
+            .on_action(cx.listener(|this, _: &ShowExtensions, window, cx| {
+                crate::settings_window::open(this, SettingsPage::Extensions, window, cx)
+            }))
+            .on_action(cx.listener(|_, _: &InstallExtensionFromFile, window, cx| {
+                crate::extensions::prompt_install(
+                    crate::extensions::InstallSource::File,
+                    window,
+                    cx,
+                )
+            }))
+            .on_action(
+                cx.listener(|_, _: &InstallExtensionFromFolder, window, cx| {
+                    crate::extensions::prompt_install(
+                        crate::extensions::InstallSource::Folder,
+                        window,
+                        cx,
+                    )
+                }),
+            )
+            .on_action(cx.listener(|_, _: &CheckExtensionUpdates, window, cx| {
+                crate::extensions::check_updates_now(window, cx)
+            }))
+            .on_action(
+                cx.listener(|_, _: &ReloadExtensions, _, cx| crate::extensions::apply_changes(cx)),
+            )
+            .on_action(cx.listener(
+                |this, run: &crate::extensions::RunExtensionAction, window, cx| {
+                    this.run_extension_action(run, window, cx)
+                },
+            ))
+            .on_action(cx.listener(
+                |this, apply: &crate::extensions::ApplyExtensionOutcome, window, cx| {
+                    this.apply_extension_outcome(
+                        &apply.extension,
+                        apply.outcome.clone(),
+                        None,
+                        window,
+                        cx,
+                    )
+                },
+            ))
             .on_action(cx.listener(|this, _: &OpenSettingsFile, window, cx| {
                 crate::settings_window::open_settings_file(this, window, cx)
             }))
@@ -1987,6 +2028,9 @@ impl Render for Workspace {
             }))
             .on_action(cx.listener(|this, _: &ToggleRightDock, window, cx| {
                 this.toggle_dock(DockPlacement::Right, window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &ToggleExtensions, window, cx| {
+                this.toggle_tool_window(ToolWindowKind::Extensions, window, cx)
             }))
             .on_action(cx.listener(|this, _: &ToggleServices, window, cx| {
                 this.toggle_tool_window(ToolWindowKind::Services, window, cx)

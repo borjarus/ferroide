@@ -65,6 +65,9 @@ pub struct RunOptions {
     pub max_temporary: usize,
     /// Variables set for every run, below a configuration's own.
     pub env: Vec<(String, String)>,
+    /// More templates for new configurations (from extensions), after the
+    /// build tools' own.
+    pub templates: Vec<RunConfiguration>,
 }
 
 impl Default for RunOptions {
@@ -73,6 +76,7 @@ impl Default for RunOptions {
             roots: Vec::new(),
             max_temporary: 5,
             env: Vec::new(),
+            templates: Vec::new(),
         }
     }
 }
@@ -696,7 +700,13 @@ impl RunService for TaskRunService {
     }
 
     fn templates(&self) -> Vec<RunConfiguration> {
-        self.shared.derived().1.clone()
+        let mut templates = self.shared.derived().1.clone();
+        for extra in &self.shared.options.templates {
+            if !templates.iter().any(|t| t.id == extra.id) {
+                templates.push(extra.clone());
+            }
+        }
+        templates
     }
 
     fn runnable_configuration(&self, path: &Path, runnable: &Runnable) -> Result<RunConfiguration> {
@@ -898,6 +908,7 @@ mod tests {
             roots: vec![dir.path().to_path_buf()],
             max_temporary: 2,
             env: Vec::new(),
+            templates: Vec::new(),
         })
         .unwrap();
         for i in 0..4 {

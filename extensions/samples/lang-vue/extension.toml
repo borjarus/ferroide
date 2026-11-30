@@ -1,0 +1,34 @@
+# Sample extension: a language. A Language Pack (detection, highlighting
+# with injected TypeScript/JavaScript/CSS, structure, folding, indentation),
+# snippets, a run template and the Vue language server. Data only — no
+# code; starting the language server is the one permission it needs.
+id = "lang-vue"
+name = "Vue"
+version = "1.0.0"
+api = "0.1"
+description = "Vue single-file components: highlighting with embedded TypeScript and CSS, structure, snippets and the Vue language server."
+authors = ["FerroIDE"]
+license = "Apache-2.0 OR MIT"
+repository = "https://github.com/ferroide/ferroide"
+categories = ["language", "snippets"]
+languages = ["languages/vue"]
+
+[permissions]
+process = ["vue-language-server"]
+
+[[snippets]]
+language = "vue"
+path = "snippets/vue.toml"
+
+[[run_templates]]
+name = "Vite: dev server"
+command = "npm run dev"
+markers = ["vite.config.ts", "vite.config.js"]
+kind = "npm"
+
+[[language_servers]]
+id = "vue-language-server"
+languages = ["vue"]
+command = "vue-language-server"
+args = ["--stdio"]
+features = ["completion", "hover", "definition", "references", "rename", "diagnostics", "formatting"]

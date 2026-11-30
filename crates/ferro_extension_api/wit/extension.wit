@@ -1,0 +1,150 @@
+// The FerroIDE extension API (plan §8, Stage 11; ADR-005).
+//
+// An extension is a WebAssembly component. Everything it can describe as
+// data (Language Packs, themes, snippets, run templates, the actions and
+// panels it offers, language servers and debug adapters) is declared in
+// its `extension.toml`; this world is the code part: what the IDE calls
+// when an action runs, a panel is shown or a server command is needed, and
+// the host functions the extension may call.
+//
+// Host functions that reach outside the sandbox (files, processes,
+// network) work only with the permission the user approved; otherwise they
+// return an error naming the missing permission.
+
+package ferro:extension@0.1.0;
+
+interface types {
+    /// Where a request comes from: the project and the active editor.
+    record context {
+        /// The project root, if a project is open.
+        project-root: option<string>,
+        /// The active editor's file.
+        file: option<string>,
+        /// The active file's language id (`rust`, `python`, …).
+        language: option<string>,
+        /// The selected text of the active editor, if any.
+        selection: option<string>,
+        /// The caret's line (0-based).
+        line: option<u32>,
+    }
+
+    enum level {
+        info,
+        warning,
+        error,
+    }
+
+    record location {
+        path: string,
+        /// 0-based.
+        line: u32,
+        /// 0-based, in characters.
+        column: u32,
+    }
+
+    /// What the IDE does after an action or a panel item ran.
+    record outcome {
+        /// A notification.
+        message: option<tuple<level, string>>,
+        /// Replace the selection (or insert at the caret) in the active editor.
+        replace-selection: option<string>,
+        /// Open a file at a position.
+        open: option<location>,
+        /// Ask the extension's panels for their content again.
+        refresh-panels: bool,
+    }
+
+    /// A program to start: a language server or a debug adapter.
+    record command {
+        program: string,
+        args: list<string>,
+        env: list<tuple<string, string>>,
+    }
+
+    /// One row of a data-driven panel. Rows form a tree through `parent`.
+    record panel-item {
+        /// Unique within the panel; sent back by `panel-activate`.
+        id: string,
+        /// The parent row's id; `none` for a top-level row.
+        parent: option<string>,
+        label: string,
+        /// Dimmed text after the label.
+        detail: option<string>,
+        /// An icon name: `file`, `folder`, `info`, `warning`, `error`,
+        /// `ok`, `run`, `search`, `code`, `chart`.
+        icon: option<string>,
+        /// Activating the row opens this location (without calling the
+        /// extension).
+        location: option<location>,
+        /// Whether a row with children starts expanded.
+        expanded: bool,
+    }
+
+    record panel-content {
+        items: list<panel-item>,
+        /// Shown when there are no rows.
+        empty-text: option<string>,
+    }
+
+    record process-output {
+        /// The exit code; -1 when killed by a signal or the time limit.
+        status: s32,
+        stdout: string,
+        stderr: string,
+    }
+}
+
+interface host {
+    use types.{level, command, process-output};
+
+    /// Write to FerroIDE's log (and the extension's log in Extensions).
+    log: func(level: level, message: string);
+
+    /// Read a UTF-8 file of the project. Needs the `filesystem` permission;
+    /// relative paths are resolved against the project root, and paths
+    /// outside it are refused.
+    read-file: func(path: string) -> result<string, string>;
+
+    /// The entries of a project folder; folders end with `/`. Needs the
+    /// `filesystem` permission.
+    list-dir: func(path: string) -> result<list<string>, string>;
+
+    /// Write a UTF-8 file of the project. Needs the `filesystem = "write"`
+    /// permission.
+    write-file: func(path: string, contents: string) -> result<_, string>;
+
+    /// Run a program to completion (at most 30 s) in `cwd` (default: the
+    /// project root). Needs the `process` permission for that program.
+    run-process: func(command: command, cwd: option<string>) -> result<process-output, string>;
+
+    /// Download a URL. Needs the `network` permission for its host.
+    http-get: func(url: string) -> result<list<u8>, string>;
+
+    /// A value from the extension's settings: `[extensions.settings.<id>]`
+    /// in `settings.toml`, as JSON text (`"text"`, `42`, `true`).
+    setting: func(key: string) -> option<string>;
+}
+
+world extension {
+    use types.{context, outcome, command, panel-content};
+
+    import host;
+
+    /// Called once when the extension is loaded, before any other call.
+    export activate: func() -> result<_, string>;
+
+    /// Run one of the actions declared in `extension.toml`.
+    export run-action: func(id: string, cx: context) -> result<outcome, string>;
+
+    /// The rows of one of the panels declared in `extension.toml`.
+    export panel-content: func(panel: string, cx: context) -> result<panel-content, string>;
+
+    /// A row without a location was activated (double click or Enter).
+    export panel-activate: func(panel: string, item: string, cx: context) -> result<outcome, string>;
+
+    /// The command of a language server declared with `from-extension = true`.
+    export language-server-command: func(server: string, root: string) -> result<command, string>;
+
+    /// The command of a debug adapter declared with `from-extension = true`.
+    export debug-adapter-command: func(adapter: string, root: string) -> result<command, string>;
+}

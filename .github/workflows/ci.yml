@@ -117,6 +117,24 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo test -p ferro_dap --test real_adapters -- --test-threads 1
 
+  extensions:
+    # Stage 11 DoD: the extension host against real components (the test
+    # extension and the samples), the sample extensions' own tests.
+    name: Extensions (ubuntu-24.04)
+    runs-on: ubuntu-24.04
+    env:
+      FERRO_EXT_REQUIRE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.99"
+          targets: wasm32-wasip2
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test -p ferro_extensions
+      - run: cargo test --manifest-path extensions/samples/toolbox/Cargo.toml
+      - run: cargo run -p ferro_extensions --bin ferro-ext -- build extensions/template
+
   perf:
     name: Performance spikes (${{ matrix.os }})
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'

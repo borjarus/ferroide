@@ -53,6 +53,20 @@ const CONSOLE_LIMIT: usize = 20_000;
 /// Frames fetched per stack.
 const STACK_LEVELS: u32 = 200;
 
+/// Asks for the command of debug adapter `id` in `root` (adapters that
+/// extensions contribute); `None` when the provider does not know it.
+#[derive(Clone)]
+pub struct AdapterProvider(
+    #[allow(clippy::type_complexity)]
+    pub  Arc<dyn Fn(&str, &Path) -> Option<Result<AdapterOverride, String>> + Send + Sync>,
+);
+
+impl std::fmt::Debug for AdapterProvider {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("AdapterProvider")
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct DapOptions {
     pub roots: Vec<PathBuf>,
@@ -61,6 +75,8 @@ pub struct DapOptions {
     /// Breakpoints and watches are kept here between sessions.
     pub state_file: Option<PathBuf>,
     pub overrides: HashMap<String, AdapterOverride>,
+    /// Adapters of extensions; the user's overrides win.
+    pub provider: Option<AdapterProvider>,
     /// Environment added to every debuggee.
     pub extra_env: Vec<(String, String)>,
     pub request_timeout: Duration,
@@ -75,6 +91,7 @@ impl Default for DapOptions {
             install_dir: None,
             state_file: None,
             overrides: HashMap::new(),
+            provider: None,
             extra_env: Vec::new(),
             request_timeout: Duration::from_secs(10),
             launch_timeout: Duration::from_secs(120),
@@ -1562,9 +1579,28 @@ fn drive(
     } else {
         vec![plan.adapter.clone()]
     };
+    let mut overrides = shared.options.overrides.clone();
+    if let Some(provider) = &shared.options.provider {
+        let root = shared.options.roots.first().cloned().unwrap_or_default();
+        for id in &candidates {
+            if overrides.contains_key(id) {
+                continue;
+            }
+            match (provider.0)(id, &root) {
+                Some(Ok(command)) => {
+                    overrides.insert(id.clone(), command);
+                }
+                Some(Err(err)) => {
+                    shared.finish(generation, Some(err));
+                    return;
+                }
+                None => {}
+            }
+        }
+    }
     let cx = ResolveContext {
         install_dir: shared.options.install_dir.as_deref(),
-        overrides: Some(&shared.options.overrides),
+        overrides: Some(&overrides),
         python: plan.python.as_deref(),
     };
     let mut errors = Vec::new();

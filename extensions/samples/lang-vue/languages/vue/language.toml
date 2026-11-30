@@ -1,0 +1,17 @@
+id = "vue"
+name = "Vue"
+file_extensions = ["vue"]
+project_markers = ["vite.config.ts", "vite.config.js", "nuxt.config.ts"]
+block_comment = ["<!--", "-->"]
+indent = { unit = "  ", tab_size = 2 }
+brackets = [["<", ">"], ["(", ")"], ["[", "]"], ["{", "}"]]
+auto_pairs = [["\"", "\""], ["'", "'"], ["{", "}"], ["<!--", " -->"]]
+increase_indent_pattern = '<([-_.A-Za-z0-9]+)(\s[^>]*)?[^/]>\s*$'
+decrease_indent_pattern = '^\s*</[-_.A-Za-z0-9]+>'
+# The HTML grammar parses single-file components; Vue's own syntax in
+# attributes (v-if, :prop, @event) is plain attributes to it.
+syntax_errors = false
+
+[grammar]
+name = "html"
+queries = ["highlights.scm", "injections.scm", "outline.scm", "folds.scm", "indents.scm"]

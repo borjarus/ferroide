@@ -7,6 +7,7 @@
 pub mod build_tools;
 pub mod common;
 pub mod debug;
+pub mod extensions;
 pub mod notifications;
 pub mod problems;
 pub mod project;
@@ -64,6 +65,7 @@ impl ToolWindowBody {
             .or_else(|| of::<notifications::NotificationsView>(v, cx))
             .or_else(|| of::<services::ServicesView>(v, cx))
             .or_else(|| of::<build_tools::BuildToolsView>(v, cx))
+            .or_else(|| of::<extensions::ExtensionPanelsView>(v, cx))
     }
 }
 
@@ -87,6 +89,7 @@ pub fn build(
         ToolWindowKind::Git => crate::vcs::git_log::build(services, window, cx),
         ToolWindowKind::Build => build_tools::build(services, window, cx),
         ToolWindowKind::Database => static_panel(kind, cx),
+        ToolWindowKind::Extensions => extensions::build(services, window, cx),
     })
 }
 
@@ -187,7 +190,8 @@ fn mock_rows(kind: ToolWindowKind) -> Result<Vec<MockRow>, (FerroIcon, &'static 
         ToolWindowKind::Project
         | ToolWindowKind::Run
         | ToolWindowKind::Commit
-        | ToolWindowKind::Services => {
+        | ToolWindowKind::Services
+        | ToolWindowKind::Extensions => {
             return Err((I::Info, "tool-empty"));
         }
     })

@@ -6,8 +6,22 @@ use ferro_languages::LanguageRegistry;
 use ferro_syntax::{RunnableTag, SyntaxContext, SyntaxTree};
 use ferro_text::Rope;
 
+/// The built-in packs plus those of the built-in extensions
+/// (`extensions/builtin/*/languages/`), as the IDE loads them.
 fn registry() -> Arc<LanguageRegistry> {
-    LanguageRegistry::shared_builtin()
+    static REGISTRY: std::sync::OnceLock<Arc<LanguageRegistry>> = std::sync::OnceLock::new();
+    REGISTRY
+        .get_or_init(|| {
+            let mut registry = LanguageRegistry::builtin();
+            let root =
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../extensions/builtin");
+            for entry in std::fs::read_dir(root).unwrap().flatten() {
+                let errors = registry.load_dir(&entry.path().join("languages"));
+                assert!(errors.is_empty(), "{errors:?}");
+            }
+            Arc::new(registry)
+        })
+        .clone()
 }
 
 fn parse(language: &str, text: &str) -> SyntaxTree {

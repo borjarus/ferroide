@@ -1,0 +1,20 @@
+# A test extension exercising every export and host function, plus the
+# sandbox limits (a trap, an endless loop, a memory hog).
+[package]
+name = "probe"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+ferro_extension_api = { path = "../../../../ferro_extension_api" }
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+
+[workspace]

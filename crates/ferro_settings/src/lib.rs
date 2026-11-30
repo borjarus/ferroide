@@ -68,6 +68,49 @@ pub struct Settings {
     pub search: SearchSettings,
     pub terminal: TerminalSettings,
     pub debugger: DebuggerSettings,
+    pub extensions: ExtensionsSettings,
+}
+
+/// `[extensions]`: the extension host and registry (Stage 11).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(default)]
+pub struct ExtensionsSettings {
+    /// The extension registry: a Git repository (URL or folder) with an
+    /// `index.toml`. Empty: no registry.
+    pub registry: String,
+    /// Publishers' Ed25519 public keys (base64) by key id. Packages from
+    /// the registry install only when signed with one of these.
+    pub trusted_keys: std::collections::BTreeMap<String, String>,
+    /// Install packages without a signature (the SHA-256 is still checked).
+    pub allow_unsigned: bool,
+    /// Check the registry in the background and install updates that ask
+    /// for no new permissions.
+    pub auto_update: bool,
+    /// Hours between background checks.
+    pub update_interval_hours: u64,
+    /// The most memory one extension may use, in MiB.
+    pub memory_limit_mb: u64,
+    /// How long one call into an extension may run, in milliseconds.
+    pub call_time_limit_ms: u64,
+    /// `[extensions.settings.<id>]`: values an extension reads with its
+    /// `setting` host function.
+    pub settings:
+        std::collections::BTreeMap<String, std::collections::BTreeMap<String, serde_json::Value>>,
+}
+
+impl Default for ExtensionsSettings {
+    fn default() -> Self {
+        Self {
+            registry: String::new(),
+            trusted_keys: Default::default(),
+            allow_unsigned: false,
+            auto_update: true,
+            update_interval_hours: 24,
+            memory_limit_mb: 64,
+            call_time_limit_ms: 5000,
+            settings: Default::default(),
+        }
+    }
 }
 
 /// `[debugger]`: debugging (Stage 10).
@@ -286,6 +329,7 @@ impl Default for Settings {
             search: SearchSettings::default(),
             terminal: TerminalSettings::default(),
             debugger: DebuggerSettings::default(),
+            extensions: ExtensionsSettings::default(),
         }
     }
 }
@@ -331,9 +375,14 @@ impl Settings {
         self.editor.tab_limit = self.editor.tab_limit.clamp(1, 100);
         self.editor.tab_size = self.editor.tab_size.clamp(1, 16);
         self.lsp.max_servers = self.lsp.max_servers.clamp(1, 64);
-        if !themes::ALL.contains(&self.appearance.theme.as_str()) {
+        // A theme of an extension is known only once extensions load; an
+        // unknown name falls back to Ferro Dark when applied.
+        if self.appearance.theme.trim().is_empty() {
             self.appearance.theme = themes::FERRO_DARK.to_string();
         }
+        self.extensions.memory_limit_mb = self.extensions.memory_limit_mb.clamp(8, 4096);
+        self.extensions.call_time_limit_ms = self.extensions.call_time_limit_ms.clamp(100, 600_000);
+        self.extensions.update_interval_hours = self.extensions.update_interval_hours.max(1);
         self
     }
 
@@ -682,8 +731,16 @@ mod tests {
         let partial =
             Settings::from_toml("[appearance]\nui_font_size = 99\ntheme = \"Nope\"").unwrap();
         assert_eq!(partial.appearance.ui_font_size, MAX_UI_FONT_SIZE);
-        assert_eq!(partial.appearance.theme, themes::FERRO_DARK);
+        // An unknown theme may come from an extension that is not loaded
+        // yet: kept, and Ferro Dark is used when it cannot be applied.
+        assert_eq!(partial.appearance.theme, "Nope");
         assert_eq!(partial.editor, EditorSettings::default());
+        let empty = Settings::from_toml(
+            "[appearance]
+theme = \"\"",
+        )
+        .unwrap();
+        assert_eq!(empty.appearance.theme, themes::FERRO_DARK);
     }
 
     #[test]

@@ -1,6 +1,6 @@
 # ADR-005: Extension strategy — WebAssembly components with capabilities
 
-- **Status:** Accepted (implementation in Stage 11)
+- **Status:** Accepted (implemented in Stage 11; see docs/STATUS.md)
 - **Date:** 2026-11-06
 - **Stage:** 0
 

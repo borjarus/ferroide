@@ -6,6 +6,13 @@ built in — `crates/ferro_languages/build.rs` embeds every `language.toml`
 and `.scm` file at build time. Packs in `<config dir>/ferroide/languages/`
 are loaded at startup and replace a built-in pack with the same `id`.
 
+Packs can also come in extensions (`languages = [...]` in an
+`extension.toml`, see [docs/extensions.md](../docs/extensions.md)). Since
+Stage 11 the Lua, Ruby, Bash, SQL and YAML packs are built-in extensions
+in [`extensions/builtin/`](../extensions/builtin): the same files, loaded
+by `ferro_extensions`, and they can be disabled in Settings → Extensions.
+Their grammars stay linked into FerroIDE.
+
 ## Manifest
 
 ```toml

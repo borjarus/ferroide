@@ -1,0 +1,139 @@
+{
+  "$schema": "https://github.com/longbridge/gpui-kit/raw/refs/heads/main/.theme-schema.json",
+  "name": "Ferro Dusk",
+  "author": "FerroIDE",
+  "themes": [
+    {
+      "name": "Ferro Dusk",
+      "mode": "dark",
+      "radius": 4,
+      "radius.lg": 8,
+      "shadow": true,
+      "colors": {
+        "background": "#1a1925",
+        "foreground": "#e6e1ef",
+        "border": "#312e40",
+        "muted.background": "#23212f",
+        "muted.foreground": "#8f88a0",
+        "accent.background": "#312e40",
+        "accent.foreground": "#e6e1ef",
+        "primary.background": "#c9823e",
+        "primary.foreground": "#ffffff",
+        "primary.hover.background": "#d8944f",
+        "primary.active.background": "#b06f30",
+        "secondary.background": "#312e40",
+        "secondary.foreground": "#e6e1ef",
+        "secondary.hover.background": "#3a3649",
+        "secondary.active.background": "#464158",
+        "popover.background": "#23212f",
+        "popover.foreground": "#e6e1ef",
+        "input.border": "#464158",
+        "ring": "#c9823e",
+        "caret": "#f0c48a",
+        "selection.background": "#4b3966",
+        "link.foreground": "#e3a25f",
+        "link.hover.foreground": "#efb779",
+        "link.active.foreground": "#e3a25f",
+        "list.background": "#23212f",
+        "list.even.background": "#23212f",
+        "list.head.background": "#23212f",
+        "list.hover.background": "#312e40",
+        "list.active.background": "#44365e",
+        "list.active.border": "#c9823e",
+        "table.background": "#23212f",
+        "table.head.background": "#23212f",
+        "table.hover.background": "#312e40",
+        "table.active.background": "#44365e",
+        "table.active.border": "#c9823e",
+        "table.row.border": "#312e40",
+        "tab_bar.background": "#23212f",
+        "tab.background": "#00000000",
+        "tab.foreground": "#aaa3bb",
+        "tab.active.background": "#1a1925",
+        "tab.active.foreground": "#e6e1ef",
+        "title_bar.background": "#23212f",
+        "title_bar.border": "#1a1925",
+        "status_bar.background": "#23212f",
+        "status_bar.border": "#1a1925",
+        "sidebar.background": "#23212f",
+        "sidebar.foreground": "#e6e1ef",
+        "sidebar.border": "#1a1925",
+        "sidebar.accent.background": "#312e40",
+        "sidebar.accent.foreground": "#e6e1ef",
+        "sidebar.primary.background": "#c9823e",
+        "sidebar.primary.foreground": "#ffffff",
+        "danger.background": "#db5c5c",
+        "danger.foreground": "#ffffff",
+        "success.background": "#5fb865",
+        "success.foreground": "#ffffff",
+        "warning.background": "#f2c55c",
+        "warning.foreground": "#1a1925",
+        "info.background": "#c9823e",
+        "info.foreground": "#ffffff",
+        "drag_border": "#c9823e",
+        "drop_target.background": "#c9823e40",
+        "scrollbar.background": "#00000000",
+        "scrollbar.thumb.background": "#46415899",
+        "scrollbar.thumb.hover.background": "#544e68",
+        "skeleton.background": "#312e40",
+        "window.border": "#1a1925",
+        "overlay": "#00000066",
+        "switch.background": "#464158",
+        "progress_bar.background": "#c9823e",
+        "slider.bar.background": "#c9823e",
+        "slider.thumb.background": "#e6e1ef"
+      },
+      "highlight": {
+        "editor.foreground": "#cdc6d9",
+        "editor.background": "#1a1925",
+        "editor.active_line.background": "#211f2c",
+        "editor.line_number": "#4b5059",
+        "editor.active_line_number": "#a1a3ab",
+        "editor.invisible": "#6f737a66",
+        "syntax": {
+          "keyword": {
+            "color": "#e0915a"
+          },
+          "string": {
+            "color": "#9cc48a"
+          },
+          "number": {
+            "color": "#d7a6ff"
+          },
+          "comment": {
+            "color": "#6f6886",
+            "font_style": "italic"
+          },
+          "comment.doc": {
+            "color": "#5f826b",
+            "font_style": "italic"
+          },
+          "function": {
+            "color": "#82aaff"
+          },
+          "type": {
+            "color": "#e6c07b"
+          },
+          "constant": {
+            "color": "#c77dbb"
+          },
+          "attribute": {
+            "color": "#b3ae60"
+          },
+          "property": {
+            "color": "#c77dbb"
+          },
+          "punctuation": {
+            "color": "#cdc6d9"
+          },
+          "operator": {
+            "color": "#cdc6d9"
+          },
+          "boolean": {
+            "color": "#cf8e6d"
+          }
+        }
+      }
+    }
+  ]
+}

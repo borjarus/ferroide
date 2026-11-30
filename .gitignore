@@ -8,3 +8,8 @@
 .vscode/*
 !.vscode/extensions.json
 .claude/
+
+# Extension components built by ferro-ext (Stage 11)
+extensions/**/extension.wasm
+extensions/**/target/
+*.ferroext

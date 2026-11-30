@@ -33,6 +33,7 @@ ferro_terminal.workspace = true
 ferro_tasks.workspace = true
 ferro_vcs.workspace = true
 ferro_dap.workspace = true
+ferro_extensions.workspace = true
 futures.workspace = true
 regex = "1"
 async-channel.workspace = true

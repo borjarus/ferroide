@@ -231,7 +231,11 @@ fn command_mode_lists_shortcuts_and_runs_commands(cx: &mut TestAppContext) {
         other => panic!("unexpected {other:?}"),
     }
     let all = quick_open(cx, window, &ws, ">");
-    let count = items(cx, &all).len();
+    // Actions of extensions other tests install (`ext:…`) are listed too.
+    let count = items(cx, &all)
+        .iter()
+        .filter(|i| !matches!(i, QuickOpenItem::Command { id, .. } if id.starts_with("ext:")))
+        .count();
     assert_eq!(
         count,
         ferro_keymap::ACTIONS

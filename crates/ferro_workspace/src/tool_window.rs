@@ -36,12 +36,13 @@ pub enum ToolWindowKind {
     Database,
     Build,
     Services,
+    Extensions,
 }
 
 impl ToolWindowKind {
     /// In status-bar order: within each dock, the toggles appear in this
     /// order.
-    pub const ALL: [ToolWindowKind; 13] = [
+    pub const ALL: [ToolWindowKind; 14] = [
         ToolWindowKind::Project,
         ToolWindowKind::Commit,
         ToolWindowKind::Git,
@@ -55,6 +56,7 @@ impl ToolWindowKind {
         ToolWindowKind::Build,
         ToolWindowKind::Services,
         ToolWindowKind::Notifications,
+        ToolWindowKind::Extensions,
     ];
 
     /// Stable id: the dock's panel name, the persisted key and the element id.
@@ -73,6 +75,7 @@ impl ToolWindowKind {
             Self::Database => "ferro.tool.database",
             Self::Build => "ferro.tool.build",
             Self::Services => "ferro.tool.services",
+            Self::Extensions => "ferro.tool.extensions",
         }
     }
 
@@ -95,6 +98,7 @@ impl ToolWindowKind {
             Self::Database => "tool-database",
             Self::Build => "tool-build",
             Self::Services => "tool-services",
+            Self::Extensions => "tool-extensions",
         }
     }
 
@@ -117,6 +121,7 @@ impl ToolWindowKind {
             Self::Database => FerroIcon::Database,
             Self::Build => FerroIcon::Build,
             Self::Services => FerroIcon::Services,
+            Self::Extensions => FerroIcon::Extension,
         }
     }
 
@@ -136,13 +141,14 @@ impl ToolWindowKind {
             Self::Database => "ferro::ToggleDatabase",
             Self::Build => "ferro::ToggleBuild",
             Self::Services => "ferro::ToggleServices",
+            Self::Extensions => "ferro::ToggleExtensions",
         }
     }
 
     /// Where the tool window docks by default (the Zed model, plan §8
     /// Stage 1): left — Project, Git/Commit, Outline/Structure, Database;
     /// bottom — Terminal, Run, Debug, Problems, TODO, Build, Services;
-    /// right — Notifications. The user can move it to another dock from its
+    /// right — Notifications, Extensions. The user can move it to another dock from its
     /// status-bar toggle; the layout remembers that.
     pub fn default_placement(self) -> DockPlacement {
         match self {
@@ -156,7 +162,7 @@ impl ToolWindowKind {
             | Self::Todo
             | Self::Build
             | Self::Services => DockPlacement::Bottom,
-            Self::Notifications => DockPlacement::Right,
+            Self::Notifications | Self::Extensions => DockPlacement::Right,
         }
     }
 }

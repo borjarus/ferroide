@@ -30,7 +30,14 @@ macro_rules! ftl_files {
 }
 
 ftl_files!(
-    "ferro", "editor", "search", "panels", "vcs", "settings", "dialogs"
+    "ferro",
+    "editor",
+    "search",
+    "panels",
+    "vcs",
+    "settings",
+    "dialogs",
+    "extensions"
 );
 
 /// A language FerroIDE ships translations for.

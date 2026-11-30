@@ -197,12 +197,14 @@ impl CompletionProvider for LanguageProviders {
             TextPos::new(pos.line, start as u32)
         };
         let request = self.language.completions(&self.path, &content, pos);
+        let snippets = snippet_items(&self.path, &content, word_start, pos);
         cx.background_spawn(async move {
             let items = request.await?;
             Ok(CompletionResponse::Array(
                 items
                     .iter()
                     .map(|item| completion_item_at(item, word_start, pos))
+                    .chain(snippets)
                     .collect(),
             ))
         })
@@ -214,6 +216,50 @@ impl CompletionProvider for LanguageProviders {
             .last()
             .is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '.' || c == ':')
     }
+}
+
+/// Snippets of extensions (Stage 11) whose prefix starts with the word
+/// before the caret, as completion items replacing that word.
+pub fn snippet_items(
+    path: &std::path::Path,
+    content: &str,
+    word_start: TextPos,
+    caret: TextPos,
+) -> Vec<lsp_types::CompletionItem> {
+    let word: String = content
+        .lines()
+        .nth(caret.line as usize)
+        .unwrap_or_default()
+        .chars()
+        .skip(word_start.column as usize)
+        .take((caret.column - word_start.column) as usize)
+        .collect();
+    if word.is_empty() {
+        return Vec::new();
+    }
+    let language = crate::languages::registry()
+        .detect_path(path)
+        .map(|p| p.id().to_string())
+        .unwrap_or_else(|| crate::languages::PLAIN_TEXT.to_string());
+    let lower = word.to_lowercase();
+    crate::extensions::snippets(&language)
+        .into_iter()
+        .filter(|s| s.prefix.to_lowercase().starts_with(&lower))
+        .map(|s| {
+            let item = CompletionItem {
+                label: s.prefix.clone(),
+                kind: SymbolKind::Snippet,
+                detail: s.description.clone(),
+                documentation: Some(format!(
+                    "```\n{}\n```",
+                    ferro_lsp::snippet::to_text(&s.body)
+                )),
+                insert_text: ferro_lsp::snippet::to_text(&s.body),
+                replace: None,
+            };
+            completion_item_at(&item, word_start, caret)
+        })
+        .collect()
 }
 
 impl HoverProvider for LanguageProviders {
