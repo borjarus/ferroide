@@ -75,7 +75,7 @@ jobs:
         with:
           toolchain: "1.99"
           components: rust-analyzer
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version: "1.24"
       - uses: actions/setup-node@v4
