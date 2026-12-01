@@ -23,7 +23,7 @@ jobs:
     name: Format, clippy, typos, licenses
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.99"
@@ -50,7 +50,7 @@ jobs:
         os: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["ubuntu-24.04","windows-2025","macos-15","macos-15-intel"]' || '["ubuntu-24.04","windows-2025","macos-15"]') }}
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.99"
@@ -70,7 +70,7 @@ jobs:
       FERRO_LSP_INSTALL_DIR: ${{ github.workspace }}/.lsp-servers
       FERRO_LSP_REQUIRE: rust-analyzer,basedpyright,vtsls,gopls
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.99"
@@ -102,7 +102,7 @@ jobs:
       FERRO_DAP_INSTALL_DIR: ${{ github.workspace }}/.debuggers
       FERRO_DAP_REQUIRE: debugpy
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.99"
@@ -125,7 +125,7 @@ jobs:
     env:
       FERRO_EXT_REQUIRE: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.99"
@@ -170,7 +170,7 @@ jobs:
       FERRO_DB_MYSQL_URL: mysql://root:ferro@127.0.0.1:3306/ferro
       FERRO_DB_MSSQL: server=tcp:127.0.0.1,1433;user=sa;password=Ferro-Passw0rd;TrustServerCertificate=true
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.99"
@@ -186,7 +186,7 @@ jobs:
         os: [windows-2025, macos-15]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.99"
