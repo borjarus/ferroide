@@ -1012,3 +1012,67 @@ to Docker only when expanded).
 - Mermaid diagrams (P2), the OS keychain for passwords, response handler
   scripts, scroll sync of the Markdown preview.
 - `ferro-server` (ADR-006).
+
+## Stage 13 — AI Assistant (optional)
+
+A new GUI-free crate, `ferro_tools_ai`, and a new service contract in
+`ferro_services` (`AiService`, with `NoAi` for the mocks and `ScriptedAi`
+for tests and the storybook). In the window the assistant lives under
+`ferro_workspace::tools::ai`. It is **off by default** (`[ai] enabled =
+false`); the service is created with the project, like the Stage 12 tools,
+and does nothing until it is turned on.
+
+| Plan item | Delivered |
+|---|---|
+| Module disabled by default; configurable providers (cloud APIs or local models) | ✔ `[ai]` settings and Settings › **AI Assistant** (on/off, provider, model, inline model, server, API key variable, saved API key, inline completion and its delay, confirmation, excluded files, Test Connection). Providers: **Anthropic** (Messages API with streaming; default model `claude-opus-5-5`; effort per feature where the model takes it; server-side fallbacks for refusals on Anthropic's own server), **OpenAI-compatible** Chat Completions (OpenAI, LM Studio, vLLM, llama.cpp, OpenRouter, gateways; no key needed for a local server), **Ollama** (`/api/chat`). Rust has no official Anthropic SDK, so requests are plain HTTP with `reqwest` (rustls on ring) on `ferro_runtime`'s Tokio runtime. API keys come from an environment variable (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `[ai] api_key_env`) or from `<data>/ai/credentials.toml` (user-only on Unix) — never `settings.toml`. Settings changes apply to open windows at once |
+| Inline completion | ✔ ghost text through GPUI Kit's inline completion hook: after `[ai] inline_delay_ms` (400) of no typing the editor asks with up to 6000 characters before and 2000 after the caret; Tab accepts, typing on cancels the request (the connection is closed). Answers are cleaned (fences, echoes of the current line and of the code after the caret, at most 12 lines). An optional faster `[ai] inline_model` |
+| Chat with project context | ✔ the **AI Assistant** tool window (right dock; VS Code Ctrl+Alt+I, Zed Ctrl+?): questions carry the project's name and top-level entries and, while ticked, the active editor's text (unsaved edits included, cut to `[ai] max_context_chars`); answers stream in as Markdown; earlier turns go with each question; Stop, New Chat; a refused or truncated answer says so |
+| Explaining and transforming a selection | ✔ Explain Selection with AI (answered in the chat, with the selection's file and line); Transform Selection with AI… (a dialog: the instruction, the rewrite streaming in, Replace Selection as one undoable edit — refused if the text changed meanwhile) |
+| Commit message suggestions | ✔ Generate Commit Message with AI (a ✨ button in the Commit tool window and an action): the checked files' diffs (up to 30 000 characters) and the last 10 commit subjects for style; the message streams into the field |
+| Full control of data: preview of what is sent | ✔ before a chat, explain or commit message request a dialog shows the provider, model and server, what is attached (files, selection, diffs, with sizes) and on request the exact HTTP request (headers with the key as `***`, the JSON body); Send / Cancel / "Don't ask again" (`[ai] confirm_before_sending`). Transform shows its request in its own dialog. The **AI Request Log** lists every request of the session (inline completions included) with its outcome |
+| Full control of data: excluded files and directories | ✔ `[ai] exclude` glob patterns (matched against the project-relative path and the file name; defaults cover `.env`, keys, certificates, `.ssh`, `secrets/`, `credentials*`) and the project's `.aiignore` (gitignore syntax, re-read when it changes). An excluded file is never attached, gets no inline completion, cannot be explained or transformed, is not named in the project overview, and its diff is only counted in a commit message request; the service also refuses any request whose context names an excluded file |
+
+New actions (Tools menu, Command Palette): AI Assistant (tool window),
+New AI Chat, Explain Selection with AI, Transform Selection with AI…,
+Generate Commit Message with AI, AI Request Log. While the assistant is
+off they say how to turn it on. Settings: `[ai] enabled / provider / model
+/ inline_model / base_url / api_key_env / inline_completion /
+inline_delay_ms / confirm_before_sending / exclude / max_context_chars /
+timeout_secs`. EN/PL strings in `ai.ftl`.
+
+**Definition of Done:**
+
+| Criterion | How it is checked | Result |
+|---|---|---|
+| Zero impact on startup and memory when the module is disabled | `tests_ai::a_disabled_assistant_costs_nothing`: a project with files opened, tool windows toggled, frames drawn and text typed — no AI tool window is built and its status-bar toggle is hidden, the service reads nothing (not even the saved keys), builds no HTTP client (so no runtime) and logs no request; the editor's inline completion hook returns at once without a request; the AI actions only show a notification | ✔ in the window tests. Measured: the `spike` build opening a small project from disk with the assistant off (median of 5 warm runs, Windows 11 here, with four database containers running in WSL): first frame 320.6 ms, RSS 109.4 MB, `background_runtime=false`. Not yet compared with a build without the module under the same conditions (the Stage 12 figures, 286 ms / 101.6 MB, were taken on an idle machine and another project) |
+
+Tests: `ferro_services` 3 (`NoAi`, `ScriptedAi`, collecting answers);
+`ferro_tools_ai` 21 unit tests (options and keys, exclusions and
+`.aiignore`, requests of each provider, streamed answers of each protocol
+incl. thinking, refusals, errors, split UTF-8, prompts and answer
+clean-up) and 4 tests against in-process servers (Anthropic, OpenAI-
+compatible and Ollama streams; a 401 and an unreachable server; dropping
+the answer closes the connection); `ferro_workspace` 7 window tests in
+`tests_ai.rs` (the disabled assistant is inert; the chat attaches the
+active file but never an excluded one and carries earlier turns; nothing
+is sent before consent and "Don't ask again" turns it off; Explain and
+Transform; inline completions, none for excluded files or when off; the
+Commit tool window's message; Settings turn the assistant on and off for
+an open window).
+
+### Deviations from the plan
+
+- **Inline completion uses the chat endpoint** with a cursor marker, not
+  fill-in-the-middle APIs (which only some local models offer).
+- **The chat's project context** is the project's top level and the active
+  file; there is no retrieval over the whole project and no `@file`
+  mentions yet. Conversations last for the session.
+- **API keys are kept in a file** in the data folder, not in the OS
+  keychain (as Database Tools passwords). Anthropic is reached with an API
+  key only (no OAuth profiles).
+
+### Open items
+
+- Measuring startup and memory with the assistant off against a build without it, on an idle machine and on the weak profile.
+- Trying each provider against its real service (only in-process servers
+  were used here).

@@ -162,6 +162,7 @@ impl AppState {
         }
         crate::lsp::sync_options(cx);
         crate::extensions::sync_settings(cx);
+        crate::tools::ai::sync_settings(cx);
         cx.refresh_windows();
     }
 

@@ -1,0 +1,33 @@
+[package]
+name = "ferro_tools_ai"
+description = "FerroIDE AI Assistant: providers (Anthropic, OpenAI-compatible, Ollama), prompts, exclusions and the request log"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+futures.workspace = true
+async-channel.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+tracing.workspace = true
+ferro_services.workspace = true
+ferro_runtime.workspace = true
+globset = "0.4"
+ignore = "0.4"
+tokio = { version = "1.54", features = ["time"] }
+# The same client as the HTTP Client (rustls on ring, installed explicitly).
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "http2", "charset", "gzip", "system-proxy"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+
+[dev-dependencies]
+tempfile = "3"
+smol.workspace = true
+
+[lints]
+workspace = true

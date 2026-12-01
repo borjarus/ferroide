@@ -67,6 +67,7 @@ impl ToolWindowBody {
             .or_else(|| of::<build_tools::BuildToolsView>(v, cx))
             .or_else(|| of::<extensions::ExtensionPanelsView>(v, cx))
             .or_else(|| of::<crate::tools::database::explorer::DatabaseView>(v, cx))
+            .or_else(|| of::<crate::tools::ai::AiChatView>(v, cx))
     }
 }
 
@@ -89,9 +90,9 @@ pub fn build(
         ToolWindowKind::Commit => crate::vcs::commit::build(services, window, cx),
         ToolWindowKind::Git => crate::vcs::git_log::build(services, window, cx),
         ToolWindowKind::Build => build_tools::build(services, window, cx),
-        // Stage 12: the schema explorer.
         ToolWindowKind::Database => crate::tools::database::explorer::build(services, window, cx),
         ToolWindowKind::Extensions => extensions::build(services, window, cx),
+        ToolWindowKind::Ai => crate::tools::ai::chat::build(services, window, cx),
     })
 }
 
@@ -193,7 +194,8 @@ fn mock_rows(kind: ToolWindowKind) -> Result<Vec<MockRow>, (FerroIcon, &'static 
         | ToolWindowKind::Run
         | ToolWindowKind::Commit
         | ToolWindowKind::Services
-        | ToolWindowKind::Extensions => {
+        | ToolWindowKind::Extensions
+        | ToolWindowKind::Ai => {
             return Err((I::Info, "tool-empty"));
         }
     })

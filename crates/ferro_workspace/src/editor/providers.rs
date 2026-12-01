@@ -151,6 +151,18 @@ pub struct LanguageProviders {
     pub language: Arc<dyn LanguageService>,
     /// While paused, hovers show the value of the expression (Stage 10).
     pub debug: Option<Arc<dyn ferro_services::DebugService>>,
+    /// Inline completions (Stage 13), asked for only while the assistant
+    /// and its inline completion are on and the file is not excluded.
+    pub ai: Option<AiInline>,
+}
+
+/// What an inline completion request needs besides the text.
+pub struct AiInline {
+    pub service: Arc<dyn ferro_services::AiService>,
+    /// The file as the request names it (relative to the project).
+    pub label: String,
+    /// The editor's language id, e.g. `rust`.
+    pub language: String,
 }
 
 impl LanguageProviders {
@@ -159,6 +171,7 @@ impl LanguageProviders {
             path,
             language,
             debug: None,
+            ai: None,
         })
     }
 
@@ -171,6 +184,33 @@ impl LanguageProviders {
             path,
             language,
             debug: Some(debug),
+            ai: None,
+        })
+    }
+
+    /// All providers of an editor tab: language, debugger and assistant.
+    pub fn for_editor(
+        path: PathBuf,
+        services: &ferro_services::Services,
+        language_id: &str,
+    ) -> Rc<Self> {
+        let label = crate::tools::ai::relative_label(services, &path);
+        Rc::new(Self {
+            path,
+            language: services.language.clone(),
+            debug: Some(services.debug.clone()),
+            ai: Some(AiInline {
+                service: services.ai.clone(),
+                label,
+                language: language_id.to_string(),
+            }),
+        })
+    }
+
+    /// The assistant, when inline completion may run for this file now.
+    fn inline_ai(&self) -> Option<&AiInline> {
+        self.ai.as_ref().filter(|ai| {
+            ai.service.inline_completion_enabled() && !ai.service.is_excluded(&self.path)
         })
     }
 }
@@ -215,6 +255,70 @@ impl CompletionProvider for LanguageProviders {
             .chars()
             .last()
             .is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '.' || c == ':')
+    }
+
+    /// Ghost text from the AI Assistant (Stage 13). While it is off this
+    /// returns at once, without touching the text.
+    fn inline_completion(
+        &self,
+        text: &Rope,
+        offset: usize,
+        _: lsp_types::InlineCompletionContext,
+        _: &mut Window,
+        cx: &mut App,
+    ) -> Task<Result<lsp_types::InlineCompletionResponse>> {
+        let empty = || lsp_types::InlineCompletionResponse::Array(Vec::new());
+        let Some(ai) = self.inline_ai() else {
+            return Task::ready(Ok(empty()));
+        };
+        let content = text.to_string();
+        let offset = offset.min(content.len());
+        if !content.is_char_boundary(offset) {
+            return Task::ready(Ok(empty()));
+        }
+        let (prefix, suffix) = content.split_at(offset);
+        let file = ferro_tools_ai::prompt::FileContext {
+            label: ai.label.clone(),
+            path: Some(self.path.clone()),
+            language: ai.language.clone(),
+            text: String::new(),
+        };
+        let request = ferro_tools_ai::prompt::inline_request(&file, prefix, suffix);
+        let (prefix, suffix) = (prefix.to_string(), suffix.to_string());
+        // Dropping the task (the user typed on) drops the receiver, which
+        // cancels the request.
+        let events = ai.service.send(request);
+        cx.background_spawn(async move {
+            let (answer, _) = match ferro_services::collect_answer(events).await {
+                Ok(answer) => answer,
+                Err(err) => {
+                    tracing::debug!("inline completion: {err:#}");
+                    return Ok(empty());
+                }
+            };
+            let Some(insert_text) =
+                ferro_tools_ai::prompt::clean_inline_completion(&answer, &prefix, &suffix)
+            else {
+                return Ok(empty());
+            };
+            Ok(lsp_types::InlineCompletionResponse::Array(vec![
+                lsp_types::InlineCompletionItem {
+                    insert_text,
+                    filter_text: None,
+                    range: None,
+                    command: None,
+                    insert_text_format: None,
+                },
+            ]))
+        })
+    }
+
+    fn inline_completion_debounce(&self) -> std::time::Duration {
+        self.ai
+            .as_ref()
+            .map_or(std::time::Duration::from_millis(300), |ai| {
+                ai.service.inline_delay()
+            })
     }
 }
 

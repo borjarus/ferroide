@@ -73,6 +73,7 @@ pub struct Settings {
     pub http_client: HttpClientSettings,
     pub docker: DockerSettings,
     pub markdown: MarkdownSettings,
+    pub ai: AiSettings,
 }
 
 /// `[database]`: Database Tools (Stage 12).
@@ -136,6 +137,113 @@ impl Default for MarkdownSettings {
         Self {
             open_preview: false,
             update_delay_ms: 150,
+        }
+    }
+}
+
+/// The AI provider (`[ai] provider`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum AiProvider {
+    /// The Claude API (Messages API).
+    #[default]
+    Anthropic,
+    /// Any server speaking OpenAI's Chat Completions protocol: OpenAI,
+    /// LM Studio, vLLM, llama.cpp's server, OpenRouter, gateways.
+    Openai,
+    /// A local Ollama server.
+    Ollama,
+}
+
+impl AiProvider {
+    pub const ALL: [AiProvider; 3] = [
+        AiProvider::Anthropic,
+        AiProvider::Openai,
+        AiProvider::Ollama,
+    ];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            AiProvider::Anthropic => "anthropic",
+            AiProvider::Openai => "openai",
+            AiProvider::Ollama => "ollama",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|p| p.id() == id)
+    }
+}
+
+/// `[ai]`: the AI Assistant (Stage 13). Off unless `enabled` is set; while
+/// off it costs nothing. API keys are never kept here: they come from an
+/// environment variable or the data folder's `ai/credentials.toml`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(default)]
+pub struct AiSettings {
+    /// Turn the AI Assistant on.
+    pub enabled: bool,
+    pub provider: AiProvider,
+    /// The model. Empty uses the provider's default (Anthropic:
+    /// `claude-opus-5-5`); OpenAI-compatible servers and Ollama need one.
+    pub model: String,
+    /// A model for inline completions; empty uses `model`.
+    pub inline_model: String,
+    /// The server. Empty uses the provider's: `https://api.anthropic.com`,
+    /// `https://api.openai.com/v1`, `http://localhost:11434`.
+    pub base_url: String,
+    /// The environment variable holding the API key. Empty uses
+    /// `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`.
+    pub api_key_env: String,
+    /// Suggest code as ghost text while typing (Tab accepts).
+    pub inline_completion: bool,
+    /// Milliseconds typing must pause before a suggestion is asked for.
+    pub inline_delay_ms: u64,
+    /// Show what will be sent, and ask, before each chat, explain,
+    /// transform or commit message request.
+    pub confirm_before_sending: bool,
+    /// Files never sent, as glob patterns matched against the path relative
+    /// to the project (`**/` matches any folder) and the file name. The
+    /// project's `.aiignore` (gitignore syntax) adds more.
+    pub exclude: Vec<String>,
+    /// Characters of a file the chat attaches at most.
+    pub max_context_chars: usize,
+    /// Seconds a request may take.
+    pub timeout_secs: u64,
+}
+
+/// Secrets and keys that never leave the machine unless the user removes
+/// them from `[ai] exclude`.
+pub const DEFAULT_AI_EXCLUDE: [&str; 12] = [
+    ".env",
+    ".env.*",
+    "*.pem",
+    "*.key",
+    "*.p12",
+    "*.pfx",
+    "*.keystore",
+    "id_rsa*",
+    "id_ed25519*",
+    "**/.ssh/**",
+    "**/secrets/**",
+    "credentials*",
+];
+
+impl Default for AiSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            provider: AiProvider::default(),
+            model: String::new(),
+            inline_model: String::new(),
+            base_url: String::new(),
+            api_key_env: String::new(),
+            inline_completion: true,
+            inline_delay_ms: 400,
+            confirm_before_sending: true,
+            exclude: DEFAULT_AI_EXCLUDE.iter().map(|s| s.to_string()).collect(),
+            max_context_chars: 24_000,
+            timeout_secs: 120,
         }
     }
 }
@@ -403,6 +511,7 @@ impl Default for Settings {
             http_client: HttpClientSettings::default(),
             docker: DockerSettings::default(),
             markdown: MarkdownSettings::default(),
+            ai: AiSettings::default(),
         }
     }
 }
@@ -460,6 +569,9 @@ impl Settings {
         self.http_client.timeout_secs = self.http_client.timeout_secs.clamp(1, 3600);
         self.http_client.history_limit = self.http_client.history_limit.clamp(0, 1000);
         self.markdown.update_delay_ms = self.markdown.update_delay_ms.min(5000);
+        self.ai.inline_delay_ms = self.ai.inline_delay_ms.clamp(50, 5000);
+        self.ai.max_context_chars = self.ai.max_context_chars.clamp(1000, 1_000_000);
+        self.ai.timeout_secs = self.ai.timeout_secs.clamp(5, 3600);
         self
     }
 

@@ -38,7 +38,8 @@ ftl_files!(
     "settings",
     "dialogs",
     "extensions",
-    "tools"
+    "tools",
+    "ai"
 );
 
 /// A language FerroIDE ships translations for.

@@ -124,10 +124,15 @@ pub enum FerroIcon {
     Image,
     Send,
     Connect,
+    // Stage 13: the AI Assistant
+    Ai,
+    AiChat,
+    RequestLog,
+    NewChat,
 }
 
 impl FerroIcon {
-    pub const ALL: [FerroIcon; 111] = [
+    pub const ALL: [FerroIcon; 115] = [
         FerroIcon::Project,
         FerroIcon::Commit,
         FerroIcon::Structure,
@@ -239,6 +244,10 @@ impl FerroIcon {
         FerroIcon::Image,
         FerroIcon::Send,
         FerroIcon::Connect,
+        FerroIcon::Ai,
+        FerroIcon::AiChat,
+        FerroIcon::RequestLog,
+        FerroIcon::NewChat,
     ];
 
     pub fn name(self) -> IconName {
@@ -355,6 +364,10 @@ impl FerroIcon {
             Image => IconName::Image,
             Send => IconName::Send,
             Connect => IconName::Plug,
+            Ai => IconName::Sparkles,
+            AiChat => IconName::BotMessageSquare,
+            RequestLog => IconName::ScrollText,
+            NewChat => IconName::SquarePen,
         }
     }
 

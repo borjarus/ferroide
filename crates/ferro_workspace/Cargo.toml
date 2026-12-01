@@ -38,6 +38,7 @@ ferro_runtime.workspace = true
 ferro_tools_db.workspace = true
 ferro_tools_http.workspace = true
 ferro_tools_docker.workspace = true
+ferro_tools_ai.workspace = true
 futures.workspace = true
 regex = "1"
 async-channel.workspace = true

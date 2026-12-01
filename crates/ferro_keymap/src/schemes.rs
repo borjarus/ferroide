@@ -144,6 +144,8 @@ pub(crate) const VSCODE: &[Binding] = &[
     s("ctrl-shift-enter", "ferro::ExecuteScript"),
     e("ctrl-alt-r", "ferro::SendHttpRequest"),
     e("ctrl-k v", "ferro::ToggleMarkdownPreview"),
+    // Stage 13: Copilot Chat's Open Chat.
+    b("ctrl-alt-i", "ferro::ToggleAiAssistant"),
 ];
 
 pub(crate) const VSCODE_MAC: MacRule = MacRule::CtrlToCmd {
@@ -447,6 +449,8 @@ pub(crate) const ZED: &[Binding] = &[
     s("ctrl-shift-enter", "ferro::ExecuteScript"),
     e("ctrl-alt-r", "ferro::SendHttpRequest"),
     e("ctrl-k v", "ferro::ToggleMarkdownPreview"),
+    // Stage 13: Zed's agent panel.
+    b("ctrl-?", "ferro::ToggleAiAssistant"),
 ];
 
 pub(crate) const ZED_MAC: MacRule = MacRule::CtrlToCmd {

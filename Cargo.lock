@@ -2883,6 +2883,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "ferro_tools_ai"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "async-channel",
+ "ferro_runtime",
+ "ferro_services",
+ "futures",
+ "globset",
+ "ignore",
+ "reqwest",
+ "rustls",
+ "serde",
+ "serde_json",
+ "smol",
+ "tempfile",
+ "tokio",
+ "toml 0.9.12+spec-1.1.0",
+ "tracing",
+]
+
+[[package]]
 name = "ferro_tools_db"
 version = "0.1.0"
 dependencies = [
@@ -2988,6 +3010,7 @@ dependencies = [
  "ferro_tasks",
  "ferro_terminal",
  "ferro_text",
+ "ferro_tools_ai",
  "ferro_tools_db",
  "ferro_tools_docker",
  "ferro_tools_http",

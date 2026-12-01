@@ -403,7 +403,9 @@ impl Workspace {
         let mut toggles = Vec::new();
         for dock in docks {
             for kind in ToolWindowKind::ALL {
-                if self.tool_window_placement(kind, cx) == *dock {
+                if kind.is_available(&self.services)
+                    && self.tool_window_placement(kind, cx) == *dock
+                {
                     toggles.push(self.render_panel_toggle(kind, cx));
                 }
             }

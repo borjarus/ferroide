@@ -32,6 +32,8 @@ pub mod terminals;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tests_ai;
+#[cfg(test)]
 mod tests_debug;
 #[cfg(test)]
 mod tests_editor;

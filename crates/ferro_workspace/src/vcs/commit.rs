@@ -239,6 +239,8 @@ pub struct CommitView {
     /// The message typed before Amend replaced it with the last commit's.
     amend_draft: Option<String>,
     committing: bool,
+    /// Stage 13: a commit message being written by the AI Assistant.
+    generating: Option<gpui_kit::Task<()>>,
     /// The last commit error, shown under the message.
     error: Option<SharedString>,
     focus_handle: FocusHandle,
@@ -286,6 +288,7 @@ impl CommitView {
             amend: false,
             amend_draft: None,
             committing: false,
+            generating: None,
             error: None,
             focus_handle: cx.focus_handle(),
             _subscriptions: subscriptions,
@@ -639,6 +642,115 @@ impl CommitView {
             });
         })
         .detach();
+    }
+
+    /// Whether the AI Assistant is writing the message.
+    pub fn is_generating(&self) -> bool {
+        self.generating.is_some()
+    }
+
+    /// Stage 13: ask the AI Assistant for a message describing the checked
+    /// changes, in the style of the last commits. Excluded files are left
+    /// out (only counted); the message streams into the field.
+    pub fn generate_message(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.generating.is_some() {
+            return;
+        }
+        let ai = self.services.ai.clone();
+        if let Some(message) = crate::tools::ai::unavailable_message(&*ai) {
+            notify(NotificationLevel::Info, message, window, cx);
+            return;
+        }
+        let paths = self.checked_paths();
+        if paths.is_empty() {
+            notify(
+                NotificationLevel::Info,
+                tr("ai-commit-nothing").to_string(),
+                window,
+                cx,
+            );
+            return;
+        }
+        let (included, excluded): (Vec<PathBuf>, Vec<PathBuf>) =
+            paths.into_iter().partition(|p| !ai.is_excluded(p));
+        let skipped = excluded.len();
+        let vcs = self.services.vcs.clone();
+        let gather = cx.background_spawn(async move {
+            let mut patches = Vec::new();
+            for path in included.iter().take(100) {
+                if let Ok(diff) = vcs.diff(path).await
+                    && !diff.patch.trim().is_empty()
+                {
+                    patches.push((diff.relative, diff.patch));
+                }
+            }
+            let skipped = skipped + included.len().saturating_sub(100);
+            let recent: Vec<String> = vcs
+                .log(10)
+                .await
+                .map(|log| log.into_iter().map(|c| c.subject).collect())
+                .unwrap_or_default();
+            ferro_tools_ai::prompt::commit_request(&patches, &recent, skipped)
+        });
+        self.generating = Some(cx.spawn_in(window, async move |this, cx| {
+            let request = gather.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                this.generating = None;
+                let view = cx.entity().downgrade();
+                crate::tools::ai::with_consent(
+                    ai,
+                    request,
+                    window,
+                    cx,
+                    move |request, window, cx| {
+                        let _ =
+                            view.update(cx, |this, cx| this.stream_message(request, window, cx));
+                    },
+                );
+                cx.notify();
+            });
+        }));
+        cx.notify();
+    }
+
+    fn stream_message(
+        &mut self,
+        request: ferro_services::AiRequest,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let events = self.services.ai.send(request);
+        self.generating = Some(cx.spawn_in(window, async move |this, cx| {
+            let mut text = String::new();
+            while let Ok(event) = events.recv().await {
+                match event {
+                    ferro_services::AiEvent::Text(t) => {
+                        text.push_str(&t);
+                        let message = ferro_tools_ai::prompt::clean_commit_message(&text);
+                        if this
+                            .update_in(cx, |this, window, cx| {
+                                this.set_message(&message, window, cx)
+                            })
+                            .is_err()
+                        {
+                            return;
+                        }
+                    }
+                    ferro_services::AiEvent::Done(_) => break,
+                    ferro_services::AiEvent::Error(err) => {
+                        let _ = this.update_in(cx, |_, window, cx| {
+                            notify(NotificationLevel::Error, err, window, cx)
+                        });
+                        break;
+                    }
+                }
+            }
+            let _ = this.update(cx, |this, cx| {
+                this.generating = None;
+                cx.notify();
+            });
+        }));
+        cx.notify();
     }
 
     pub fn set_message(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
@@ -1710,6 +1822,21 @@ impl Render for CommitView {
                                         this.set_amend(*checked, window, cx)
                                     })),
                             )
+                            // Stage 13: only while the AI Assistant is on.
+                            .when(self.services.ai.is_enabled(), |el| {
+                                el.child(
+                                    Button::new("vcs-ai-commit-message")
+                                        .ghost()
+                                        .xsmall()
+                                        .icon(Icon::from(FerroIcon::Ai))
+                                        .tooltip(tr("action-ai-generate-commit-message"))
+                                        .loading(self.generating.is_some())
+                                        .disabled(self.generating.is_some() || checked == 0)
+                                        .on_click(cx.listener(|this, _, window, cx| {
+                                            this.generate_message(window, cx)
+                                        })),
+                                )
+                            })
                             .child(div().flex_1())
                             .child(div().text_xs().text_color(muted).child(tr_args(
                                 "vcs-selected-count",

@@ -287,6 +287,11 @@ pub const ACTIONS: &[ActionDescriptor] = &[
         "action-toggle-extensions",
         ToolWindows,
     ),
+    a(
+        "ferro::ToggleAiAssistant",
+        "action-toggle-ai-assistant",
+        ToolWindows,
+    ),
     // Editor tabs and splits
     a("ferro::CloseTab", "action-close-tab", Editor),
     a("ferro::CloseOtherTabs", "action-close-other-tabs", Editor),
@@ -429,6 +434,28 @@ pub const ACTIONS: &[ActionDescriptor] = &[
     a(
         "ferro::ToggleMarkdownPreview",
         "action-toggle-markdown-preview",
+        Tools,
+    ),
+    // Stage 13: the AI Assistant.
+    a("ferro::AiNewChat", "action-ai-new-chat", Tools),
+    a(
+        "ferro::AiExplainSelection",
+        "action-ai-explain-selection",
+        Tools,
+    ),
+    a(
+        "ferro::AiTransformSelection",
+        "action-ai-transform-selection",
+        Tools,
+    ),
+    a(
+        "ferro::AiGenerateCommitMessage",
+        "action-ai-generate-commit-message",
+        Tools,
+    ),
+    a(
+        "ferro::AiShowRequestLog",
+        "action-ai-show-request-log",
         Tools,
     ),
     // Appearance

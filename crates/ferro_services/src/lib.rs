@@ -15,6 +15,7 @@ use std::path::{Path, PathBuf};
 
 use futures::future::BoxFuture;
 
+pub mod ai;
 pub mod database;
 pub mod debug;
 pub mod docker;
@@ -27,6 +28,7 @@ pub mod search;
 pub mod terminal;
 pub mod vcs;
 
+pub use ai::*;
 pub use database::*;
 pub use debug::*;
 pub use docker::*;
@@ -430,6 +432,9 @@ pub struct Services {
     pub database: std::sync::Arc<dyn DatabaseService>,
     pub http: std::sync::Arc<dyn HttpService>,
     pub docker: std::sync::Arc<dyn DockerService>,
+    /// Stage 13: the AI Assistant, disabled ([`NoAi`]) unless the user
+    /// turns it on.
+    pub ai: std::sync::Arc<dyn AiService>,
 }
 
 impl Services {
@@ -466,6 +471,7 @@ impl Services {
             database: Arc::new(NoDatabases::default()),
             http: Arc::new(NoHttpClient),
             docker: Arc::new(NoDocker::default()),
+            ai: Arc::new(NoAi),
             project,
         };
         (services, mock_project)

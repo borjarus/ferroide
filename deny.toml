@@ -12,7 +12,12 @@ yanked = "deny"
 # transitive ones all come in through gpui and have no maintained
 # replacement we can choose. Vulnerabilities are still checked everywhere.
 unmaintained = "workspace"
-ignore = []
+ignore = [
+    # curve25519-dalek 4.x (via ed25519-dalek, extension signatures): only the
+    # AVX-512 backend is affected, which 4.1.x selects only when built with a
+    # nightly compiler. We build on stable (rust-toolchain.toml).
+    { id = "RUSTSEC-2026-0620", reason = "AVX-512 backend needs nightly; we build on stable" },
+]
 
 [licenses]
 version = 2

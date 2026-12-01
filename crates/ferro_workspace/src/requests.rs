@@ -139,3 +139,8 @@ pub struct OpenTableData {
 pub struct OpenConsoleFor {
     pub source: String,
 }
+
+/// Open Settings on the AI Assistant page (Stage 13).
+#[derive(Debug, Clone, PartialEq, Default, Action)]
+#[action(namespace = ferro, no_json)]
+pub struct OpenAiSettings;

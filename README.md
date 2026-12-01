@@ -4,7 +4,7 @@ One universal IDE for every popular language — IntelliJ IDEA's ergonomics
 with Zed's speed — written entirely in Rust with a GPU-rendered interface,
 for Linux, Windows and macOS, including weaker computers.
 
-> **Status: Stage 12 of 14.** FerroIDE opens folders from disk with its
+> **Status: Stage 13 of 14.** FerroIDE opens folders from disk with its
 > own editor core, Language Packs and language servers, a persistent
 > project index, terminals, run configurations and test runners, Git, a
 > debugger on the Debug Adapter Protocol (debugpy, CodeLLDB, lldb-dap,
@@ -13,7 +13,9 @@ for Linux, Windows and macOS, including weaker computers.
 > and "Ultimate" class tools that load only when used: Database Tools
 > (PostgreSQL, MySQL/MariaDB, SQLite, SQL Server), an HTTP Client for
 > `.http` files, Docker in the Services tool window and a live Markdown
-> preview — see the [plan](docs/FerroIDE_plan.md) and [status](docs/STATUS.md).
+> preview, plus an optional AI Assistant (off by default; Anthropic, any
+> OpenAI-compatible server or a local Ollama) — see the
+> [plan](docs/FerroIDE_plan.md) and [status](docs/STATUS.md).
 
 ## Try it
 
@@ -55,6 +57,7 @@ crates/
                     data editing, export (no GUI)
   ferro_tools_http/ HTTP Client: .http files, environments, history (no GUI)
   ferro_tools_docker/ Docker containers, images and logs (no GUI)
+  ferro_tools_ai/   AI Assistant: providers, prompts, exclusions (no GUI)
   ferro_runtime/    the one background Tokio runtime, started on first use
   ferro_storybook/  component gallery
   ferro_perf/       performance spikes and generators

@@ -24,6 +24,11 @@ gpui_kit::assets::icon_assets!(
         Image,
         Send,
         Plug,
+        // Stage 13: the AI Assistant
+        Sparkles,
+        BotMessageSquare,
+        ScrollText,
+        SquarePen,
         Puzzle,
         ShieldCheck,
         Braces,

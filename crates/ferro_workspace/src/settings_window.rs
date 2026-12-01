@@ -41,14 +41,17 @@ pub enum SettingsPage {
     Editor,
     Keymap,
     Extensions,
+    /// Stage 13: the AI Assistant.
+    Ai,
 }
 
 impl SettingsPage {
-    pub const ALL: [SettingsPage; 4] = [
+    pub const ALL: [SettingsPage; 5] = [
         SettingsPage::Appearance,
         SettingsPage::Editor,
         SettingsPage::Keymap,
         SettingsPage::Extensions,
+        SettingsPage::Ai,
     ];
 
     pub fn title_key(self) -> &'static str {
@@ -57,6 +60,7 @@ impl SettingsPage {
             SettingsPage::Editor => "settings-page-editor",
             SettingsPage::Keymap => "settings-page-keymap",
             SettingsPage::Extensions => "settings-page-extensions",
+            SettingsPage::Ai => "settings-page-ai",
         }
     }
 
@@ -66,6 +70,7 @@ impl SettingsPage {
             SettingsPage::Editor => FerroIcon::FileCode,
             SettingsPage::Keymap => FerroIcon::Keyboard,
             SettingsPage::Extensions => FerroIcon::Extension,
+            SettingsPage::Ai => FerroIcon::Ai,
         }
     }
 }
@@ -92,6 +97,11 @@ pub enum SettingKey {
     ShowWhitespace,
     KeymapScheme,
     VimMode,
+    AiEnabled,
+    AiProvider,
+    AiInlineCompletion,
+    AiInlineDelay,
+    AiConfirmBeforeSending,
 }
 
 /// How a setting is edited.
@@ -116,7 +126,7 @@ pub enum SettingValue {
 }
 
 impl SettingKey {
-    pub const ALL: [SettingKey; 19] = [
+    pub const ALL: [SettingKey; 24] = [
         SettingKey::Theme,
         SettingKey::UiFontSize,
         SettingKey::Compact,
@@ -136,6 +146,11 @@ impl SettingKey {
         SettingKey::ShowWhitespace,
         SettingKey::KeymapScheme,
         SettingKey::VimMode,
+        SettingKey::AiEnabled,
+        SettingKey::AiProvider,
+        SettingKey::AiInlineCompletion,
+        SettingKey::AiInlineDelay,
+        SettingKey::AiConfirmBeforeSending,
     ];
 
     pub fn page(self) -> SettingsPage {
@@ -143,6 +158,11 @@ impl SettingKey {
         match self {
             Theme | UiFontSize | Compact | Animations | Language => SettingsPage::Appearance,
             KeymapScheme | VimMode => SettingsPage::Keymap,
+            AiEnabled
+            | AiProvider
+            | AiInlineCompletion
+            | AiInlineDelay
+            | AiConfirmBeforeSending => SettingsPage::Ai,
             _ => SettingsPage::Editor,
         }
     }
@@ -170,6 +190,11 @@ impl SettingKey {
             ShowWhitespace => "show-whitespace",
             KeymapScheme => "keymap-scheme",
             VimMode => "vim-mode",
+            AiEnabled => "ai-enabled",
+            AiProvider => "ai-provider",
+            AiInlineCompletion => "ai-inline-completion",
+            AiInlineDelay => "ai-inline-delay",
+            AiConfirmBeforeSending => "ai-confirm-before-sending",
         }
     }
 
@@ -241,6 +266,17 @@ impl SettingKey {
                 max: 100.0,
                 step: 1.0,
             },
+            AiProvider => FieldKind::Choice(
+                ferro_settings::AiProvider::ALL
+                    .iter()
+                    .map(|p| (p.id(), tr(&format!("settings-ai-provider-{}", p.id()))))
+                    .collect(),
+            ),
+            AiInlineDelay => FieldKind::Number {
+                min: 50.0,
+                max: 5000.0,
+                step: 50.0,
+            },
             _ => FieldKind::Switch,
         }
     }
@@ -268,6 +304,11 @@ impl SettingKey {
             ShowWhitespace => Bool(s.editor.show_whitespace),
             KeymapScheme => Choice(preset_id(s.keymap.base).to_string()),
             VimMode => Bool(s.keymap.vim_mode),
+            AiEnabled => Bool(s.ai.enabled),
+            AiProvider => Choice(s.ai.provider.id().to_string()),
+            AiInlineCompletion => Bool(s.ai.inline_completion),
+            AiInlineDelay => Number(s.ai.inline_delay_ms as f64),
+            AiConfirmBeforeSending => Bool(s.ai.confirm_before_sending),
         }
     }
 
@@ -317,6 +358,15 @@ impl SettingKey {
                 }
             }
             (VimMode, SettingValue::Bool(b)) => s.keymap.vim_mode = b,
+            (AiEnabled, SettingValue::Bool(b)) => s.ai.enabled = b,
+            (AiProvider, SettingValue::Choice(v)) => {
+                if let Some(provider) = ferro_settings::AiProvider::from_id(&v) {
+                    s.ai.provider = provider;
+                }
+            }
+            (AiInlineCompletion, SettingValue::Bool(b)) => s.ai.inline_completion = b,
+            (AiInlineDelay, SettingValue::Number(n)) => s.ai.inline_delay_ms = n as u64,
+            (AiConfirmBeforeSending, SettingValue::Bool(b)) => s.ai.confirm_before_sending = b,
             _ => {}
         }
     }
@@ -356,6 +406,8 @@ pub struct SettingsWindow {
     search: Entity<InputState>,
     keymap: Entity<KeymapPage>,
     extensions: Entity<crate::extensions_page::ExtensionsPage>,
+    /// Stage 13: the text fields of `[ai]`, the API key, Test Connection.
+    ai: Entity<crate::tools::ai::settings_page::AiSettingsPage>,
     focus_handle: FocusHandle,
     _subscriptions: Vec<Subscription>,
 }
@@ -366,13 +418,26 @@ impl SettingsWindow {
             cx.new(|cx| InputState::new(window, cx).placeholder(tr("settings-search-placeholder")));
         let keymap = cx.new(|cx| KeymapPage::new(window, cx));
         let extensions = cx.new(crate::extensions_page::ExtensionsPage::new);
-        let subscriptions = vec![cx.subscribe(&search, |_, _, _: &InputEvent, cx| cx.notify())];
+        let draft = AppState::settings(cx).clone();
+        let ai = cx
+            .new(|cx| crate::tools::ai::settings_page::AiSettingsPage::new(&draft.ai, window, cx));
+        let subscriptions = vec![
+            cx.subscribe(&search, |_, _, _: &InputEvent, cx| cx.notify()),
+            cx.subscribe(
+                &ai,
+                |this, page, _: &crate::tools::ai::settings_page::AiPageEvent, cx| {
+                    page.read(cx).write(&mut this.draft.ai, cx);
+                    cx.notify();
+                },
+            ),
+        ];
         Self {
-            draft: AppState::settings(cx).clone(),
+            draft,
             page,
             search,
             keymap,
             extensions,
+            ai,
             focus_handle: cx.focus_handle(),
             _subscriptions: subscriptions,
         }
@@ -401,7 +466,15 @@ impl SettingsWindow {
 
     pub fn set(&mut self, key: SettingKey, value: SettingValue, cx: &mut Context<Self>) {
         key.set(&mut self.draft, value);
+        if key.page() == SettingsPage::Ai {
+            let ai = self.draft.ai.clone();
+            self.ai.update(cx, |page, cx| page.set_draft(&ai, cx));
+        }
         cx.notify();
+    }
+
+    pub fn ai_page(&self) -> &Entity<crate::tools::ai::settings_page::AiSettingsPage> {
+        &self.ai
     }
 
     /// Whether the draft differs from the applied settings.
@@ -421,6 +494,8 @@ impl SettingsWindow {
     /// Revert the draft to the applied settings.
     pub fn reset(&mut self, cx: &mut Context<Self>) {
         self.draft = AppState::settings(cx).clone();
+        let ai = self.draft.ai.clone();
+        self.ai.update(cx, |page, cx| page.request_load(&ai, cx));
         cx.notify();
     }
 
@@ -710,6 +785,9 @@ impl Render for SettingsWindow {
             }
             if self.page == SettingsPage::Extensions {
                 body = body.child(self.extensions.clone());
+            }
+            if self.page == SettingsPage::Ai {
+                body = body.child(self.ai.clone());
             }
         }
 

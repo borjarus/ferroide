@@ -469,6 +469,7 @@ impl Workspace {
                         this.mark_active_editor(editor);
                         this.schedule_save(cx);
                         crate::panels::structure::active_editor_changed(this, cx);
+                        crate::tools::ai::active_editor_changed(this, cx);
                     }
                     EditorEvent::CursorMoved | EditorEvent::Saved | EditorEvent::Reloaded => {}
                     EditorEvent::SaveFailed(message) => {
@@ -509,6 +510,9 @@ impl Workspace {
     fn install_default_layout(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let mut groups: HashMap<DockPlacement, DockLayout> = HashMap::new();
         for kind in ToolWindowKind::ALL {
+            if !kind.is_available(&self.services) {
+                continue;
+            }
             let panel = self.tool_window(kind, window, cx);
             let layout = groups
                 .remove(&kind.default_placement())
@@ -683,6 +687,9 @@ impl Workspace {
         }
         let mut groups: HashMap<DockPlacement, DockLayout> = HashMap::new();
         for kind in ToolWindowKind::ALL {
+            if !kind.is_available(&self.services) {
+                continue;
+            }
             let panel = self.tool_window(kind, window, cx);
             let layout = groups
                 .remove(&kind.default_placement())
@@ -1767,6 +1774,13 @@ impl Focusable for Workspace {
 
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // The AI Assistant was turned off (or a layout saved while it was on
+        // brought its tool window back): take the tool window away.
+        if !self.ai_enabled() && self.tool_windows.contains_key(&ToolWindowKind::Ai) {
+            cx.defer_in(window, |this, window, cx| {
+                this.sync_ai_tool_window(window, cx)
+            });
+        }
         let mut context = KeyContext::default();
         context.add(ferro_keymap::WORKSPACE_CONTEXT);
         let theme = cx.theme();

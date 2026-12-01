@@ -212,6 +212,19 @@ gpui_kit::actions!(
     ]
 );
 
+// Stage 13: the AI Assistant.
+gpui_kit::actions!(
+    ferro,
+    [
+        ToggleAiAssistant,
+        AiNewChat,
+        AiExplainSelection,
+        AiTransformSelection,
+        AiGenerateCommitMessage,
+        AiShowRequestLog,
+    ]
+);
+
 /// The action that selects a keymap scheme.
 pub fn keymap_action(preset: ferro_keymap::KeymapPreset) -> Box<dyn Action> {
     use ferro_keymap::KeymapPreset::*;

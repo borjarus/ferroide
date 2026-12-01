@@ -395,14 +395,11 @@ impl EditorPanel {
         cx: &mut Context<Self>,
     ) -> Entity<EditorState> {
         let settings = AppState::editor_settings(&self.path, cx).clone();
-        let providers = LanguageProviders::with_debug(
-            self.path.clone(),
-            self.services.language.clone(),
-            self.services.debug.clone(),
-        );
         // Large files: no highlighting and no soft wrap (plan §5.5).
         let large = self.disk.is_large();
         self.language = crate::languages::detect(&self.path, &text);
+        let providers =
+            LanguageProviders::for_editor(self.path.clone(), &self.services, &self.language);
         let language = if large {
             crate::languages::PLAIN_TEXT.into()
         } else {

@@ -37,12 +37,14 @@ pub enum ToolWindowKind {
     Build,
     Services,
     Extensions,
+    /// Stage 13: the AI Assistant's chat; exists only while it is on.
+    Ai,
 }
 
 impl ToolWindowKind {
     /// In status-bar order: within each dock, the toggles appear in this
     /// order.
-    pub const ALL: [ToolWindowKind; 14] = [
+    pub const ALL: [ToolWindowKind; 15] = [
         ToolWindowKind::Project,
         ToolWindowKind::Commit,
         ToolWindowKind::Git,
@@ -57,6 +59,7 @@ impl ToolWindowKind {
         ToolWindowKind::Services,
         ToolWindowKind::Notifications,
         ToolWindowKind::Extensions,
+        ToolWindowKind::Ai,
     ];
 
     /// Stable id: the dock's panel name, the persisted key and the element id.
@@ -76,6 +79,7 @@ impl ToolWindowKind {
             Self::Build => "ferro.tool.build",
             Self::Services => "ferro.tool.services",
             Self::Extensions => "ferro.tool.extensions",
+            Self::Ai => "ferro.tool.ai",
         }
     }
 
@@ -99,6 +103,7 @@ impl ToolWindowKind {
             Self::Build => "tool-build",
             Self::Services => "tool-services",
             Self::Extensions => "tool-extensions",
+            Self::Ai => "tool-ai",
         }
     }
 
@@ -122,6 +127,7 @@ impl ToolWindowKind {
             Self::Build => FerroIcon::Build,
             Self::Services => FerroIcon::Services,
             Self::Extensions => FerroIcon::Extension,
+            Self::Ai => FerroIcon::Ai,
         }
     }
 
@@ -142,13 +148,14 @@ impl ToolWindowKind {
             Self::Build => "ferro::ToggleBuild",
             Self::Services => "ferro::ToggleServices",
             Self::Extensions => "ferro::ToggleExtensions",
+            Self::Ai => "ferro::ToggleAiAssistant",
         }
     }
 
     /// Where the tool window docks by default (the Zed model, plan §8
     /// Stage 1): left — Project, Git/Commit, Outline/Structure, Database;
     /// bottom — Terminal, Run, Debug, Problems, TODO, Build, Services;
-    /// right — Notifications, Extensions. The user can move it to another dock from its
+    /// right — Notifications, Extensions, AI Assistant. The user can move it to another dock from its
     /// status-bar toggle; the layout remembers that.
     pub fn default_placement(self) -> DockPlacement {
         match self {
@@ -162,8 +169,14 @@ impl ToolWindowKind {
             | Self::Todo
             | Self::Build
             | Self::Services => DockPlacement::Bottom,
-            Self::Notifications | Self::Extensions => DockPlacement::Right,
+            Self::Notifications | Self::Extensions | Self::Ai => DockPlacement::Right,
         }
+    }
+
+    /// Whether the window has it: the AI Assistant only while it is on
+    /// (Stage 13), every other tool window always.
+    pub fn is_available(self, services: &Services) -> bool {
+        self != Self::Ai || services.ai.is_enabled()
     }
 }
 

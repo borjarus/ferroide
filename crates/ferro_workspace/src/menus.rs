@@ -351,6 +351,15 @@ pub fn build(cx: &App) -> Vec<Menu> {
                 sep(),
                 item("ferro::ToggleServices", cx),
                 item("ferro::ToggleMarkdownPreview", cx),
+                // Stage 13: the AI Assistant (each tells how to turn it
+                // on while it is off).
+                sep(),
+                item("ferro::ToggleAiAssistant", cx),
+                item("ferro::AiNewChat", cx),
+                item("ferro::AiExplainSelection", cx),
+                item("ferro::AiTransformSelection", cx),
+                item("ferro::AiGenerateCommitMessage", cx),
+                item("ferro::AiShowRequestLog", cx),
             ],
         ),
         menu(

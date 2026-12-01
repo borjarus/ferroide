@@ -8,13 +8,15 @@
 //!   `ferro_tools_http::HttpClientService`;
 //! - Docker containers and images in the Services tool window
 //!   (`panels::services`), on `ferro_tools_docker::DockerToolsService`;
-//! - [`markdown`]: the live Markdown preview beside the editor.
+//! - [`markdown`]: the live Markdown preview beside the editor;
+//! - [`ai`] (Stage 13): the AI Assistant — off by default.
 //!
 //! **Lazy loading** (the stage's Definition of Done): the services are
 //! created with the project but do nothing until a view uses them — no
 //! file is read, no connection opened and no runtime started while the
 //! Database and Services tool windows are hidden and no request is sent.
 
+pub mod ai;
 pub mod database;
 pub mod http;
 pub mod markdown;
@@ -59,7 +61,8 @@ pub(crate) fn register_workspace_actions(
         .on_action(cx.listener(|this, _: &SelectHttpEnvironment, window, cx| {
             this.select_http_environment(window, cx)
         }));
-    database::register_workspace_actions(root, cx)
+    let root = database::register_workspace_actions(root, cx);
+    ai::register_workspace_actions(root, cx)
 }
 
 /// A stable folder name for a project's tool data: the first root's name
@@ -97,10 +100,13 @@ pub struct ToolServices {
     pub database: Arc<ferro_tools_db::DbToolsService>,
     pub http: Arc<ferro_tools_http::HttpClientService>,
     pub docker: Arc<ferro_tools_docker::DockerToolsService>,
+    /// Stage 13: the AI Assistant (disabled unless `[ai] enabled`).
+    pub ai: Arc<ferro_tools_ai::AiToolsService>,
 }
 
-/// Put the real Database Tools, HTTP Client and Docker services into a
-/// project's services. Creating them costs nothing (see the module docs).
+/// Put the real Database Tools, HTTP Client, Docker and AI Assistant
+/// services into a project's services. Creating them costs nothing (see
+/// the module docs).
 pub fn install(
     services: &mut Services,
     data_dir: &Path,
@@ -135,22 +141,28 @@ pub fn install(
             host: settings.docker.host.clone(),
         },
     ));
+    let ai = ai::create(roots.first().cloned(), data_dir, settings);
     services.database = database.clone();
     services.http = http.clone();
     services.docker = docker.clone();
+    services.ai = ai.clone();
     ToolServices {
         database,
         http,
         docker,
+        ai,
     }
 }
 
-/// [`install`] with the application's data folder and settings.
-pub fn install_from_app(services: &mut Services, cx: &App) -> ToolServices {
+/// [`install`] with the application's data folder and settings; the
+/// assistant follows later settings changes.
+pub fn install_from_app(services: &mut Services, cx: &mut App) -> ToolServices {
     let state = AppState::global(cx);
     let data_dir = state.paths.data_dir.clone();
     let settings = state.settings.clone();
-    install(services, &data_dir, &settings)
+    let tools = install(services, &data_dir, &settings);
+    ai::register(&tools.ai, cx);
+    tools
 }
 
 /// Where a project's SQL consoles keep their text.
