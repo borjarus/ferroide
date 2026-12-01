@@ -1,0 +1,9 @@
+id = "http"
+name = "HTTP Requests"
+aliases = ["rest", "restclient"]
+file_extensions = ["http", "rest"]
+line_comment = "#"
+indent = { unit = "  ", tab_size = 2 }
+brackets = [["{", "}"], ["[", "]"], ["(", ")"]]
+auto_pairs = [["{", "}"], ["[", "]"], ["(", ")"], ["\"", "\""]]
+syntax_errors = false

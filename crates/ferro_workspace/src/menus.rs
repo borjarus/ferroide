@@ -334,6 +334,25 @@ pub fn build(cx: &App) -> Vec<Menu> {
                 item("ferro::ShowLocalHistory", cx),
             ],
         ),
+        // Stage 12: Database Tools, the HTTP Client, Markdown.
+        menu(
+            "menu-tools",
+            vec![
+                item("ferro::ToggleDatabase", cx),
+                item("ferro::AddDataSource", cx),
+                item("ferro::OpenSqlConsole", cx),
+                item("ferro::ExecuteStatement", cx),
+                item("ferro::ExecuteScript", cx),
+                item("ferro::CancelStatement", cx),
+                sep(),
+                item("ferro::SendHttpRequest", cx),
+                item("ferro::SelectHttpEnvironment", cx),
+                item("ferro::ShowHttpResponses", cx),
+                sep(),
+                item("ferro::ToggleServices", cx),
+                item("ferro::ToggleMarkdownPreview", cx),
+            ],
+        ),
         menu(
             "menu-help",
             vec![

@@ -407,6 +407,31 @@ impl EditorPanel {
                         })
                     }),
             )
+            // Stage 12: the Markdown preview and HTTP requests.
+            .when(crate::tools::markdown::is_markdown(&self.path), |el| {
+                el.child(
+                    Button::new("editor-markdown-preview")
+                        .ghost()
+                        .xsmall()
+                        .icon(Icon::from(FerroIcon::Preview))
+                        .tooltip(tr("action-toggle-markdown-preview"))
+                        .on_click(|_, window, cx| {
+                            window.dispatch_action(Box::new(actions::ToggleMarkdownPreview), cx)
+                        }),
+                )
+            })
+            .when(crate::tools::http::is_http_file(&self.path), |el| {
+                el.child(
+                    Button::new("editor-http-environment")
+                        .ghost()
+                        .xsmall()
+                        .icon(Icon::from(FerroIcon::Http))
+                        .tooltip(tr("action-select-http-environment"))
+                        .on_click(|_, window, cx| {
+                            window.dispatch_action(Box::new(actions::SelectHttpEnvironment), cx)
+                        }),
+                )
+            })
             .child(
                 Button::new("editor-show-diff")
                     .ghost()
@@ -560,7 +585,32 @@ impl EditorPanel {
                             )
                         }),
                 );
-            if let Some(runnable) = runnable {
+            if let Some(runnable) = runnable
+                && crate::tools::http::is_http_file(&self.path)
+            {
+                // Stage 12: an HTTP request is sent with one click.
+                let path = self.path.clone();
+                row = row.child(
+                    Button::new(("glyph-run", line as usize))
+                        .ghost()
+                        .xsmall()
+                        .icon(Icon::from(FerroIcon::Run).text_color(success))
+                        .tooltip(tr_args(
+                            "tools-http-send-tooltip",
+                            &[("request", runnable.label.clone().into())],
+                        ))
+                        .on_click(move |_, window, cx| {
+                            cx.stop_propagation();
+                            window.dispatch_action(
+                                Box::new(crate::requests::SendHttpRequestAt {
+                                    path: path.clone(),
+                                    line,
+                                }),
+                                cx,
+                            );
+                        }),
+                );
+            } else if let Some(runnable) = runnable {
                 let tooltip = match runnable.kind {
                     RunnableKind::Main => tr_args("editor-run-main", &[]),
                     RunnableKind::Test | RunnableKind::TestModule => tr_args(

@@ -54,12 +54,15 @@ mod tests_settings;
 #[cfg(test)]
 mod tests_syntax;
 #[cfg(test)]
+mod tests_tools;
+#[cfg(test)]
 mod tests_vcs;
 #[cfg(test)]
 mod tests_vcs_history;
 #[cfg(test)]
 mod tests_vcs_ops;
 pub mod tool_window;
+pub mod tools;
 pub mod vcs;
 pub mod welcome;
 pub mod workspace;

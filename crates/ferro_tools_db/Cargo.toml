@@ -1,0 +1,41 @@
+[package]
+name = "ferro_tools_db"
+description = "FerroIDE Database Tools: PostgreSQL, MySQL/MariaDB, SQLite and SQL Server connections, schema, SQL sessions, editing and export"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+futures.workspace = true
+async-channel.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+tracing.workspace = true
+ferro_services.workspace = true
+ferro_runtime = { path = "../ferro_runtime" }
+# PostgreSQL and MySQL/MariaDB on the background Tokio runtime, TLS with
+# rustls on ring (no C toolchain beyond what the workspace already needs).
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "tls-rustls-ring", "postgres", "mysql", "mysql-rsa"] }
+# SQL Server.
+tiberius = { version = "0.13", default-features = false, features = ["tds73", "rustls", "chrono"] }
+tokio = { version = "1.53", features = ["net"] }
+tokio-util = { version = "0.7", features = ["compat"] }
+# SQLite through the same library (and bundled SQLite) as ferro_db.
+rusqlite = { version = "0.42", features = ["bundled", "column_decltype"] }
+
+# Windows authentication (integrated security) for SQL Server.
+[target.'cfg(windows)'.dependencies]
+tiberius = { version = "0.13", default-features = false, features = ["tds73", "rustls", "chrono", "winauth"] }
+
+[dev-dependencies]
+tempfile = "3"
+smol.workspace = true
+futures.workspace = true
+
+[lints]
+workspace = true

@@ -37,7 +37,8 @@ ftl_files!(
     "vcs",
     "settings",
     "dialogs",
-    "extensions"
+    "extensions",
+    "tools"
 );
 
 /// A language FerroIDE ships translations for.

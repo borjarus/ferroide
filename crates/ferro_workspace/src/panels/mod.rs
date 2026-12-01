@@ -66,6 +66,7 @@ impl ToolWindowBody {
             .or_else(|| of::<services::ServicesView>(v, cx))
             .or_else(|| of::<build_tools::BuildToolsView>(v, cx))
             .or_else(|| of::<extensions::ExtensionPanelsView>(v, cx))
+            .or_else(|| of::<crate::tools::database::explorer::DatabaseView>(v, cx))
     }
 }
 
@@ -88,7 +89,8 @@ pub fn build(
         ToolWindowKind::Commit => crate::vcs::commit::build(services, window, cx),
         ToolWindowKind::Git => crate::vcs::git_log::build(services, window, cx),
         ToolWindowKind::Build => build_tools::build(services, window, cx),
-        ToolWindowKind::Database => static_panel(kind, cx),
+        // Stage 12: the schema explorer.
+        ToolWindowKind::Database => crate::tools::database::explorer::build(services, window, cx),
         ToolWindowKind::Extensions => extensions::build(services, window, cx),
     })
 }

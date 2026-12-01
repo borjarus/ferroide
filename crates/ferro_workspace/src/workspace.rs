@@ -84,6 +84,8 @@ fn register_builders(cx: &mut App) {
     }
     cx.set_global(BuildersRegistered);
     crate::vcs::register_panels(cx, services_for);
+    // Stage 12: tool tabs.
+    crate::tools::register_panels(cx, services_for);
     for kind in ToolWindowKind::ALL {
         register_panel(cx, kind.id(), move |ctx, window, cx| {
             let services = services_for(ctx.dock_area().entity_id(), cx);
@@ -1065,6 +1067,13 @@ impl Workspace {
         });
         self.mark_active_editor(&editor);
         self.enforce_tab_limit(window, cx);
+        // Stage 12: `[markdown] open_preview`.
+        if AppState::settings(cx).markdown.open_preview
+            && crate::tools::markdown::is_markdown(&location.path)
+            && !location.preview
+        {
+            self.open_markdown_preview(location.path.clone(), &editor, window, cx);
+        }
         if location.focus {
             editor.focus_handle(cx).focus(window, cx);
         }
@@ -2150,6 +2159,8 @@ impl Render for Workspace {
             .map(|root| crate::vcs::history::register_workspace_actions(root, cx))
             // Stage 10: debugging.
             .map(|root| crate::debugging::register_workspace_actions(root, cx))
+            // Stage 12: Database Tools, the HTTP Client, Markdown.
+            .map(|root| crate::tools::register_workspace_actions(root, cx))
             .size_full()
             .flex()
             .flex_col()

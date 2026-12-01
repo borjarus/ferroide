@@ -15,8 +15,11 @@ use std::path::{Path, PathBuf};
 
 use futures::future::BoxFuture;
 
+pub mod database;
 pub mod debug;
+pub mod docker;
 pub mod fuzzy;
+pub mod http;
 pub mod language;
 pub mod links;
 pub mod mock;
@@ -24,7 +27,10 @@ pub mod search;
 pub mod terminal;
 pub mod vcs;
 
+pub use database::*;
 pub use debug::*;
+pub use docker::*;
+pub use http::*;
 pub use language::*;
 pub use search::*;
 pub use terminal::*;
@@ -419,6 +425,11 @@ pub struct Services {
     pub search: std::sync::Arc<dyn SearchService>,
     pub debug: std::sync::Arc<dyn DebugService>,
     pub terminal: std::sync::Arc<dyn TerminalService>,
+    /// Stage 12: Database Tools, the HTTP Client and Docker. They connect,
+    /// read files or start a runtime only when a view uses them.
+    pub database: std::sync::Arc<dyn DatabaseService>,
+    pub http: std::sync::Arc<dyn HttpService>,
+    pub docker: std::sync::Arc<dyn DockerService>,
 }
 
 impl Services {
@@ -452,6 +463,9 @@ impl Services {
             debug: Arc::new(mock::MockDebugService::new(root.clone())),
             terminal: Arc::new(mock::MockTerminalService::new(root)),
             status: Arc::new(mock::MockStatusService::new(config)),
+            database: Arc::new(NoDatabases::default()),
+            http: Arc::new(NoHttpClient),
+            docker: Arc::new(NoDocker::default()),
             project,
         };
         (services, mock_project)

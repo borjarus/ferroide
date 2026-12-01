@@ -20,6 +20,8 @@ ferro_ui.workspace = true
 ferro_i18n.workspace = true
 ferro_settings.workspace = true
 ferro_workspace.workspace = true
+ferro_runtime.workspace = true
+memory-stats = "1"
 
 [lints]
 workspace = true

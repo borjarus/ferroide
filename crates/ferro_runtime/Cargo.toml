@@ -1,0 +1,20 @@
+[package]
+name = "ferro_runtime"
+description = "FerroIDE's one background Tokio runtime, created on first use (ADR-002)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+futures.workspace = true
+tokio = { version = "1.53", features = ["rt-multi-thread", "net", "time", "sync", "io-util"] }
+
+[dev-dependencies]
+smol.workspace = true
+
+[lints]
+workspace = true

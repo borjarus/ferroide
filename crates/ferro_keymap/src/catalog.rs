@@ -12,12 +12,13 @@ pub enum ActionCategory {
     Editor,
     Run,
     Vcs,
+    Tools,
     Appearance,
     Help,
 }
 
 impl ActionCategory {
-    pub const ALL: [ActionCategory; 10] = [
+    pub const ALL: [ActionCategory; 11] = [
         ActionCategory::File,
         ActionCategory::View,
         ActionCategory::Navigate,
@@ -26,6 +27,7 @@ impl ActionCategory {
         ActionCategory::Editor,
         ActionCategory::Run,
         ActionCategory::Vcs,
+        ActionCategory::Tools,
         ActionCategory::Appearance,
         ActionCategory::Help,
     ];
@@ -41,6 +43,7 @@ impl ActionCategory {
             ActionCategory::Editor => "category-editor",
             ActionCategory::Run => "category-run",
             ActionCategory::Vcs => "category-vcs",
+            ActionCategory::Tools => "category-tools",
             ActionCategory::Appearance => "category-appearance",
             ActionCategory::Help => "category-help",
         }
@@ -405,6 +408,28 @@ pub const ACTIONS: &[ActionDescriptor] = &[
         "ferro::ShowStashesAndShelf",
         "action-show-stashes-and-shelf",
         Vcs,
+    ),
+    // Stage 12: "Ultimate" class tools.
+    a("ferro::AddDataSource", "action-add-data-source", Tools),
+    a("ferro::OpenSqlConsole", "action-open-sql-console", Tools),
+    a("ferro::ExecuteStatement", "action-execute-statement", Tools),
+    a("ferro::ExecuteScript", "action-execute-script", Tools),
+    a("ferro::CancelStatement", "action-cancel-statement", Tools),
+    a("ferro::SendHttpRequest", "action-send-http-request", Tools),
+    a(
+        "ferro::ShowHttpResponses",
+        "action-show-http-responses",
+        Tools,
+    ),
+    a(
+        "ferro::SelectHttpEnvironment",
+        "action-select-http-environment",
+        Tools,
+    ),
+    a(
+        "ferro::ToggleMarkdownPreview",
+        "action-toggle-markdown-preview",
+        Tools,
     ),
     // Appearance
     a("ferro::ThemeFerroDark", "action-theme-dark", Appearance),

@@ -196,6 +196,22 @@ gpui_kit::actions!(
     ]
 );
 
+// Stage 12: "Ultimate" class tools.
+gpui_kit::actions!(
+    ferro,
+    [
+        AddDataSource,
+        OpenSqlConsole,
+        ExecuteStatement,
+        ExecuteScript,
+        CancelStatement,
+        SendHttpRequest,
+        ShowHttpResponses,
+        SelectHttpEnvironment,
+        ToggleMarkdownPreview,
+    ]
+);
+
 /// The action that selects a keymap scheme.
 pub fn keymap_action(preset: ferro_keymap::KeymapPreset) -> Box<dyn Action> {
     use ferro_keymap::KeymapPreset::*;

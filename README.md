@@ -4,13 +4,16 @@ One universal IDE for every popular language — IntelliJ IDEA's ergonomics
 with Zed's speed — written entirely in Rust with a GPU-rendered interface,
 for Linux, Windows and macOS, including weaker computers.
 
-> **Status: Stage 11 of 14.** FerroIDE opens folders from disk with its
+> **Status: Stage 12 of 14.** FerroIDE opens folders from disk with its
 > own editor core, Language Packs and language servers, a persistent
 > project index, terminals, run configurations and test runners, Git, a
 > debugger on the Debug Adapter Protocol (debugpy, CodeLLDB, lldb-dap,
-> GDB, Delve, js-debug, netcoredbg), and sandboxed WebAssembly extensions
-> with a signed, Git-based registry ([docs/extensions.md](docs/extensions.md)) — see the
-> [plan](docs/FerroIDE_plan.md) and [status](docs/STATUS.md).
+> GDB, Delve, js-debug, netcoredbg), sandboxed WebAssembly extensions
+> with a signed, Git-based registry ([docs/extensions.md](docs/extensions.md)),
+> and "Ultimate" class tools that load only when used: Database Tools
+> (PostgreSQL, MySQL/MariaDB, SQLite, SQL Server), an HTTP Client for
+> `.http` files, Docker in the Services tool window and a live Markdown
+> preview — see the [plan](docs/FerroIDE_plan.md) and [status](docs/STATUS.md).
 
 ## Try it
 
@@ -48,6 +51,11 @@ crates/
   ferro_extensions/ extension host (wasmtime), permissions, packages,
                     registry; `ferro-ext` CLI (no GUI)
   ferro_extension_api/ SDK for extensions (WIT world, Rust bindings)
+  ferro_tools_db/   Database Tools: connections, schema, SQL sessions,
+                    data editing, export (no GUI)
+  ferro_tools_http/ HTTP Client: .http files, environments, history (no GUI)
+  ferro_tools_docker/ Docker containers, images and logs (no GUI)
+  ferro_runtime/    the one background Tokio runtime, started on first use
   ferro_storybook/  component gallery
   ferro_perf/       performance spikes and generators
 assets/             themes and translations

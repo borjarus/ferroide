@@ -69,6 +69,75 @@ pub struct Settings {
     pub terminal: TerminalSettings,
     pub debugger: DebuggerSettings,
     pub extensions: ExtensionsSettings,
+    pub database: DatabaseSettings,
+    pub http_client: HttpClientSettings,
+    pub docker: DockerSettings,
+    pub markdown: MarkdownSettings,
+}
+
+/// `[database]`: Database Tools (Stage 12).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(default)]
+pub struct DatabaseSettings {
+    /// Rows a result shows before the table asks the server for more.
+    pub page_size: usize,
+}
+
+impl Default for DatabaseSettings {
+    fn default() -> Self {
+        Self { page_size: 500 }
+    }
+}
+
+/// `[http_client]`: the HTTP Client for `.http` / `.rest` files (Stage 12).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(default)]
+pub struct HttpClientSettings {
+    /// Seconds a request may take (a request's `# @timeout` overrides it).
+    pub timeout_secs: u64,
+    /// Follow redirects (a request's `# @no-redirect` turns it off).
+    pub follow_redirects: bool,
+    /// Requests kept in the history of each project.
+    pub history_limit: usize,
+}
+
+impl Default for HttpClientSettings {
+    fn default() -> Self {
+        Self {
+            timeout_secs: 60,
+            follow_redirects: true,
+            history_limit: 50,
+        }
+    }
+}
+
+/// `[docker]`: Docker in the Services tool window (Stage 12).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(default)]
+pub struct DockerSettings {
+    /// The daemon: `unix:///var/run/docker.sock`,
+    /// `npipe:////./pipe/docker_engine`, `tcp://host:2375`. Empty uses
+    /// `DOCKER_HOST` or the local daemon.
+    pub host: String,
+}
+
+/// `[markdown]`: the Markdown preview (Stage 12).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(default)]
+pub struct MarkdownSettings {
+    /// Open the preview beside a Markdown file when it opens.
+    pub open_preview: bool,
+    /// Milliseconds typing must pause before the preview follows.
+    pub update_delay_ms: u64,
+}
+
+impl Default for MarkdownSettings {
+    fn default() -> Self {
+        Self {
+            open_preview: false,
+            update_delay_ms: 150,
+        }
+    }
 }
 
 /// `[extensions]`: the extension host and registry (Stage 11).
@@ -330,6 +399,10 @@ impl Default for Settings {
             terminal: TerminalSettings::default(),
             debugger: DebuggerSettings::default(),
             extensions: ExtensionsSettings::default(),
+            database: DatabaseSettings::default(),
+            http_client: HttpClientSettings::default(),
+            docker: DockerSettings::default(),
+            markdown: MarkdownSettings::default(),
         }
     }
 }
@@ -383,6 +456,10 @@ impl Settings {
         self.extensions.memory_limit_mb = self.extensions.memory_limit_mb.clamp(8, 4096);
         self.extensions.call_time_limit_ms = self.extensions.call_time_limit_ms.clamp(100, 600_000);
         self.extensions.update_interval_hours = self.extensions.update_interval_hours.max(1);
+        self.database.page_size = self.database.page_size.clamp(10, 100_000);
+        self.http_client.timeout_secs = self.http_client.timeout_secs.clamp(1, 3600);
+        self.http_client.history_limit = self.http_client.history_limit.clamp(0, 1000);
+        self.markdown.update_delay_ms = self.markdown.update_delay_ms.min(5000);
         self
     }
 

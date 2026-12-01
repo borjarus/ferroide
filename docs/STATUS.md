@@ -907,3 +907,108 @@ runs with `FERRO_EXT_REQUIRE`.
   Unix paths of `run-process` and `http-get`.
 - Per-permission approval and a dialog at install time for packages from
   disk.
+
+
+## Stage 12 — "Ultimate" class tools
+
+Four new GUI-free crates and three new service contracts in
+`ferro_services` (`DatabaseService`, `HttpService`, `DockerService`, with
+empty `NoDatabases` / `NoHttpClient` / `NoDocker` implementations for the
+mocks). `ferro_runtime` is the single background Tokio runtime of ADR-002,
+created on first use; `ferro_tools_db`, `ferro_tools_http` and
+`ferro_tools_docker` are the tools. In the window they live under
+`ferro_workspace::tools`, are created with a project opened from disk
+(`tools::install`), and do nothing before a view uses them.
+
+| Plan item | Delivered |
+|---|---|
+| Database Tools: connections (PostgreSQL, MySQL/MariaDB, SQLite, MSSQL) | ✔ data sources in the project's `.ferroide/databases.toml` (committable, never a password; a password typed into a URL is stripped); passwords for the session or saved in `<data>/databases/credentials.toml`; Add / Edit Data Source dialog with Test Connection, SSL / encryption options, read-only sources (only queries run). PostgreSQL and MySQL/MariaDB through `sqlx` 0.9, SQL Server through `tiberius` 0.13 (SQL or Windows authentication), both on the Tokio runtime with rustls on ring; SQLite through `rusqlite` (see deviations). One connection per session, reconnected after a lost one |
+| Schema explorer | ✔ the **Database** tool window: sources (with connection state) → schemas → tables / views → columns (type, NOT NULL, default, primary key), keys (primary, foreign with target), indexes; loaded level by level from each engine's catalog, cached until Refresh or DDL; a failed login offers the password dialog |
+| SQL console with schema-based suggestions | ✔ a console tab per source (Execute: the selection or the statement at the caret; Execute Script; Cancel), its text kept in `<data>/consoles/<project>/<source>.sql`; scripts split per engine (quotes, comments, PostgreSQL dollar quoting, MySQL `#`, SQL Server `GO`); completion of tables after `FROM`/`JOIN`, columns of `alias.`, columns of the statement's tables in select lists and conditions, keywords and functions, names quoted when needed; an output log with rows, rows affected, timings and errors |
+| Results in a DataTable with virtual scrolling | ✔ GPUI Kit's `DataTable`; result sets read page by page (`[database] page_size`, 500) from the cursor the session keeps open — PostgreSQL's simple protocol and MySQL's text protocol give each value as the server prints it; NULLs marked, numbers right-aligned; a tab per result set |
+| Data editing | ✔ table data tabs (double-click a table or view; a `WHERE` filter); results of a single-table `SELECT` that include the whole primary key are editable too: edit cells (double-click), Set NULL, add and delete rows, Revert, **Submit** in one transaction, refused when a change would hit other than exactly one row |
+| CSV / JSON export | ✔ Export runs the statement again in its own session and streams every row (not only the loaded page) to CSV (RFC 4180) or JSON (columns in order; numbers, booleans and JSON typed) |
+| HTTP Client: `.http` / `.rest` files | ✔ JetBrains / VS Code REST Client syntax: `###` blocks and titles, `# @name`, query continuation lines, headers, bodies (inline, `< file`, `<@ file` with variables), `>> file` / `>>! file` output, `# @no-redirect`, `# @no-cookie-jar`, `# @timeout`; a built-in `lang-http` pack detects the files; ▶ at every request (one click sends), Run at Caret and Send HTTP Request send the request at the caret with the editor's unsaved text |
+| Environment variables | ✔ `http-client.env.json` and `http-client.private.env.json` (with `$shared`) from the file's folder up to the project root; file variables (`@name = value`, nested); `{{$uuid}}`, `{{$timestamp}}`, `{{$isoTimestamp}}`, `{{$randomInt}}`, `{{$random.integer(a, b)}}`, `{{$processEnv NAME}}`; chained requests `{{login.response.body.$.token}}` (a JSONPath subset) and `.headers.X`; unknown names are reported. Select HTTP Environment, also from the editor toolbar and the responses tab |
+| Request history | ✔ the last `[http_client] history_limit` (50) exchanges per project in `<data>/http-client/<project>/history.json` (bodies up to 256 KiB), listed in the **HTTP Responses** tab with Send Again and Clear |
+| Highlighted responses | ✔ status, time, size, HTTP version; the body in a read-only editor highlighted by content type (JSON pretty-printed, XML, HTML, …); charsets decoded; binary bodies summarized; Headers and Request tabs. `reqwest` 0.13 (HTTP/2, gzip, deflate, cookies, system proxy) on the Tokio runtime |
+| Docker / Services: containers, logs, images (`bollard`) | ✔ the Services tool window's **Docker** node connects (to `[docker] host`, `DOCKER_HOST` or the local socket / named pipe) when expanded: containers grouped by Compose project with state, image, status and ports; images with size; Start, Stop, Restart, Pause / Unpause, Remove; the selected container's log follows live (stdout / stderr) beside its `docker inspect`; the daemon's events refresh the tree |
+| Markdown: live preview | ✔ Toggle Markdown Preview (VS Code / Zed Ctrl+K V; a button in the editor toolbar; `[markdown] open_preview` opens it with every Markdown file) beside the editor; follows typing after `[markdown] update_delay_ms`; GPUI Kit's Markdown renderer (tables, task lists, highlighted code blocks); links to project files open them (headings by slug), web links open the browser, images resolve relative to the file |
+| Mermaid diagrams (P2) | ✘ not started: Mermaid blocks show as code |
+| Remote development (P2, preparation): `ferro-server` over SSH | ✔ the architecture: [ADR-006](adr/ADR-006-remote-development.md) (the service traits as the protocol, OpenSSH transport, what stays local and what runs remotely, install, reconnection, security). Not implemented |
+
+New actions (Tools menu, Command Palette; category **Tools**): Add Data
+Source, Open SQL Console, Execute Statement (Ctrl+Enter in a console;
+Emacs `C-c C-c`), Execute Script (Ctrl+Shift+Enter; Emacs `C-c C-b`),
+Cancel Statement (JetBrains Ctrl+F2), Send HTTP Request (VS Code / Zed /
+Sublime Ctrl+Alt+R, Emacs `C-c C-v`), Show HTTP Responses, Select HTTP
+Environment, Toggle Markdown Preview; the console's keys use a new
+`FerroSqlConsole > Input` context. Settings: `[database] page_size`,
+`[http_client] timeout_secs / follow_redirects / history_limit`,
+`[docker] host`, `[markdown] open_preview / update_delay_ms`. EN/PL
+strings in `tools.ftl`. Restored layouts bring back consoles, table data
+tabs, HTTP Responses and previews (without connecting until shown).
+
+**Definition of Done:**
+
+| Criterion | How it is checked | Result |
+|---|---|---|
+| Each tool loads lazily and does not increase startup time or memory until it is used | `tests_tools::tools_stay_idle_until_used`: a project with data sources and an `.http` file, tool windows toggled and frames drawn — Database Tools read no file and open no session, the HTTP Client builds no client (so no runtime) and reads no history, Docker is not connected; showing the Database tool window reads the sources but still connects nothing. Restored console / table / response tabs start work on their first frame. `ferroide <project> --exit-after-first-frame` now also prints `rss_mb` and `background_runtime` | ✔ The same `spike` build opening a plain project and one with two data sources and an `.http` file (median of 5 runs, Windows 11 here): first frame 286.2 vs 291.4 ms (within run-to-run noise), RSS 101.6 vs 100.9 MB, `background_runtime=false` in both, the SQLite file never opened. Weak-profile run pending |
+
+Tests: `ferro_runtime` 3; `ferro_tools_db` 27 unit tests (lexer and
+splitter per engine, read-only and DDL detection, single-table queries,
+edit statements and quoting, completion, export, catalog parsing, the
+sources file and credentials) and 9 integration tests in `tests/db.rs`
+(paging through an open result, scripts stopped by errors, the explorer
+with keys and indexes, completion from the schema, edits in one
+transaction with rollback, export of every row, read-only sources,
+Cancel interrupting a long statement, unreachable servers) — on SQLite
+here, and on PostgreSQL, MySQL and SQL Server when `FERRO_DB_PG_URL`,
+`FERRO_DB_MYSQL_URL` and `FERRO_DB_MSSQL` are set (the new CI job
+`databases` starts the three servers). All 9 pass on PostgreSQL 16,
+MySQL 8.4, MariaDB 11 and SQL Server 2022 (containers, 2026-12-01). That
+run found and fixed: MySQL 8 logins without TLS need `sqlx`'s
+`mysql-rsa` feature (`caching_sha2_password`); a SQL Server connection
+string with `user=`/`password=` was overridden by Windows authentication
+when the source's user field was empty; the explorer test used an inline
+`REFERENCES`, which MySQL before 9.0 ignores. `ferro_tools_http` 7 unit tests
+and 6 tests against an in-process HTTP server (environments, chained
+requests, body files, redirects, charsets, binary output files, timeouts,
+history); `ferro_tools_docker` 3 tests against a fake Docker Engine API
+daemon (listing, actions, the event stream, multiplexed logs, errors);
+in `ferro_workspace` the grid, preview, HTTP and dialog unit tests and 6
+window tests in `tests_tools.rs` (lazy loading, a SQL console script with
+edits submitted and exported on SQLite, table data with a filter and the
+explorer, an `.http` request from its ▶ with an environment, the
+Markdown preview following an edit, the Services tool window connecting
+to Docker only when expanded).
+
+### Deviations from the plan
+
+- **SQLite through `rusqlite`, not `sqlx`**: `ferro_db` already links
+  SQLite through `rusqlite`, and two `libsqlite3-sys` versions cannot be
+  linked into one binary.
+- **One open result set per session**: in a script, every result set but
+  the last holds its first page only (marked "only the first page").
+- **Edits write text literals** (every engine converts them to the
+  column's type); binary columns show as hex and are not edited.
+- **Passwords are saved in a file** in the data folder (readable only by
+  the user on Unix), not in the OS keychain.
+- **HTTP response handlers (`> {% … %}`) are skipped**: there is no
+  JavaScript engine; chaining uses named responses instead. No GraphQL or
+  WebSocket requests. The selected environment lasts for the session.
+- **`.http` files are not highlighted**: there is no linked grammar; the
+  `lang-http` pack gives detection and comments. The `ferro_languages`
+  test now allows exactly this grammar-less built-in pack.
+- **Docker**: local or `[docker] host` daemons; no TLS connections, no
+  Compose up / down, no image pull or build.
+- **The Markdown preview does not scroll with the editor.**
+
+### Open items
+
+- Running the `databases` CI job (it has not run yet). The integration
+  tests pass locally on all engines; the manual UI pass (explorer, console,
+  paging, cell edits, export, Cancel) on those servers is still to do.
+- Mermaid diagrams (P2), the OS keychain for passwords, response handler
+  scripts, scroll sync of the Markdown preview.
+- `ferro-server` (ADR-006).

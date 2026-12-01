@@ -115,3 +115,27 @@ pub struct RunBuildTask {
     /// In a new terminal session instead of the Run tool window.
     pub in_terminal: bool,
 }
+
+/// Send the request of a `.http` file at a line (its ▶ icon; Stage 12).
+#[derive(Debug, Clone, PartialEq, Action)]
+#[action(namespace = ferro, no_json)]
+pub struct SendHttpRequestAt {
+    pub path: PathBuf,
+    /// 0-based line of (or inside) the request.
+    pub line: u32,
+}
+
+/// Open the data of a table or view in a data editor tab (Stage 12).
+#[derive(Debug, Clone, PartialEq, Action)]
+#[action(namespace = ferro, no_json)]
+pub struct OpenTableData {
+    pub source: String,
+    pub table: ferro_services::TableRef,
+}
+
+/// Open the SQL console of a data source (Stage 12).
+#[derive(Debug, Clone, PartialEq, Action)]
+#[action(namespace = ferro, no_json)]
+pub struct OpenConsoleFor {
+    pub source: String,
+}

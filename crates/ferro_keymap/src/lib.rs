@@ -132,6 +132,11 @@ pub const EDITOR_CONTEXT: &str = "FerroEditor";
 /// other inputs (Quick Open, search fields).
 pub const EDITOR_INPUT_CONTEXT: &str = "FerroEditor > Input";
 
+/// Key context of the SQL console's text (Stage 12): Execute and Cancel
+/// bindings that would mean something else in an editor tab.
+pub const SQL_CONSOLE_CONTEXT: &str = "FerroSqlConsole";
+pub const SQL_CONSOLE_INPUT_CONTEXT: &str = "FerroSqlConsole > Input";
+
 /// Replace `ctrl` with `cmd` in every stroke of a keystroke sequence.
 fn ctrl_to_cmd(keystrokes: &str) -> String {
     keystrokes

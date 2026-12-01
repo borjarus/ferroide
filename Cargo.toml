@@ -32,6 +32,10 @@ ferro_tasks = { path = "crates/ferro_tasks" }
 ferro_vcs = { path = "crates/ferro_vcs" }
 ferro_dap = { path = "crates/ferro_dap" }
 ferro_extensions = { path = "crates/ferro_extensions" }
+ferro_runtime = { path = "crates/ferro_runtime" }
+ferro_tools_db = { path = "crates/ferro_tools_db" }
+ferro_tools_http = { path = "crates/ferro_tools_http" }
+ferro_tools_docker = { path = "crates/ferro_tools_docker" }
 
 # Verified in November 2026 (see docs/adr/ADR-001-gui-framework.md):
 gpui-kit = "0.9"

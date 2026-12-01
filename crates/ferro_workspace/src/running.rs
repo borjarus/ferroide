@@ -58,6 +58,11 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // Stage 12: a request of an `.http` file is sent, not run.
+        if crate::tools::http::is_http_file(&request.path) {
+            self.send_http_request(request.path.clone(), request.runnable.line, window, cx);
+            return;
+        }
         if !self.ensure_trusted(window, cx) {
             return;
         }

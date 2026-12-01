@@ -556,7 +556,21 @@ impl EditorPanel {
                         line_hints: model::end_of_line_hints(&inlay_hints, &text),
                         gutter: model::gutter_ranges(&line_changes, &text),
                         inlay_hints,
-                        runnables: language.runnables(&path, &text),
+                        // Stage 12: the requests of an `.http` file.
+                        runnables: if crate::tools::http::is_http_file(&path) {
+                            services
+                                .http
+                                .requests(&text)
+                                .into_iter()
+                                .map(|r| Runnable {
+                                    line: r.line,
+                                    kind: ferro_services::RunnableKind::Main,
+                                    label: format!("{} {}", r.method, r.url),
+                                })
+                                .collect()
+                        } else {
+                            language.runnables(&path, &text)
+                        },
                         line_changes,
                     }
                 })

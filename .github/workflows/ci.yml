@@ -135,6 +135,48 @@ jobs:
       - run: cargo test --manifest-path extensions/samples/toolbox/Cargo.toml
       - run: cargo run -p ferro_extensions --bin ferro-ext -- build extensions/template
 
+  databases:
+    # Stage 12: Database Tools against real servers (SQLite always runs in
+    # the test job); the tests create and drop their own tables.
+    name: Databases (ubuntu-24.04)
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ferro
+          POSTGRES_DB: ferro
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 5s --health-retries 20
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ferro
+          MYSQL_DATABASE: ferro
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "mysqladmin ping -pferro" --health-interval 5s
+          --health-timeout 5s --health-retries 30
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: Ferro-Passw0rd
+        ports: ["1433:1433"]
+    env:
+      FERRO_DB_PG_URL: postgres://postgres:ferro@127.0.0.1:5432/ferro
+      FERRO_DB_MYSQL_URL: mysql://root:ferro@127.0.0.1:3306/ferro
+      FERRO_DB_MSSQL: server=tcp:127.0.0.1,1433;user=sa;password=Ferro-Passw0rd;TrustServerCertificate=true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.99"
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test -p ferro_tools_db --test db -- --test-threads 1
+
   perf:
     name: Performance spikes (${{ matrix.os }})
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'

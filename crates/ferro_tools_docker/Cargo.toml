@@ -1,0 +1,27 @@
+[package]
+name = "ferro_tools_docker"
+description = "FerroIDE Docker: containers, images and logs through the Docker Engine API"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+futures.workspace = true
+async-channel.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+ferro_services.workspace = true
+ferro_runtime = { path = "../ferro_runtime" }
+# The local daemon only (Unix socket, named pipe or plain TCP): no TLS.
+bollard = { version = "0.22", default-features = false, features = ["http", "pipe"] }
+
+[dev-dependencies]
+smol.workspace = true
+futures.workspace = true
+
+[lints]
+workspace = true

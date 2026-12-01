@@ -114,10 +114,20 @@ pub enum FerroIcon {
     Chart,
     Permission,
     Download,
+    // Stage 12 tools
+    Preview,
+    Http,
+    Table,
+    View,
+    Column,
+    Key,
+    Image,
+    Send,
+    Connect,
 }
 
 impl FerroIcon {
-    pub const ALL: [FerroIcon; 102] = [
+    pub const ALL: [FerroIcon; 111] = [
         FerroIcon::Project,
         FerroIcon::Commit,
         FerroIcon::Structure,
@@ -220,6 +230,15 @@ impl FerroIcon {
         FerroIcon::Chart,
         FerroIcon::Permission,
         FerroIcon::Download,
+        FerroIcon::Preview,
+        FerroIcon::Http,
+        FerroIcon::Table,
+        FerroIcon::View,
+        FerroIcon::Column,
+        FerroIcon::Key,
+        FerroIcon::Image,
+        FerroIcon::Send,
+        FerroIcon::Connect,
     ];
 
     pub fn name(self) -> IconName {
@@ -327,6 +346,15 @@ impl FerroIcon {
             Chart => IconName::ChartColumn,
             Permission => IconName::ShieldCheck,
             Download => IconName::Download,
+            Preview => IconName::BookOpenText,
+            Http => IconName::Globe,
+            Table => IconName::Table,
+            View => IconName::Sheet,
+            Column => IconName::Columns3,
+            Key => IconName::KeyRound,
+            Image => IconName::Image,
+            Send => IconName::Send,
+            Connect => IconName::Plug,
         }
     }
 
@@ -344,6 +372,8 @@ impl FerroIcon {
             ) => FerroIcon::FileCode,
             Some("toml" | "json" | "yaml" | "yml" | "xml" | "ini") => FerroIcon::FileConfig,
             Some("md" | "txt" | "rst") => FerroIcon::FileText,
+            Some("http" | "rest") => FerroIcon::Http,
+            Some("sql") => FerroIcon::Database,
             _ => FerroIcon::File,
         }
     }

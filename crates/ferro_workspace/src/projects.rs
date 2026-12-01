@@ -145,6 +145,8 @@ pub fn open_project(
         &services.project.roots(),
         cx,
     )));
+    // Stage 12: Database Tools, the HTTP Client and Docker (lazy).
+    crate::tools::install_from_app(&mut services, cx);
     crate::lsp::register(&language, cx);
     let roots = services.project.roots();
     let db = AppState::global(cx).db.clone();

@@ -26,6 +26,12 @@ fn every_builtin_pack_loads_and_compiles() {
         "plan: 15+ languages, got {ids:?}"
     );
     for pack in registry.packs() {
+        // Stage 12: `.http` request files have no linked grammar; their
+        // pack gives detection and comments only.
+        if pack.manifest().grammar.is_none() {
+            assert_eq!(pack.id(), "http", "only the HTTP pack has no grammar");
+            continue;
+        }
         let syntax = pack
             .syntax()
             .unwrap_or_else(|err| panic!("{}: {err}", pack.id()));

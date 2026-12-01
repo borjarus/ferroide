@@ -4,7 +4,7 @@
 //! Sources: the published default keymaps of VS Code, IntelliJ IDEA, Zed,
 //! Sublime Text and GNU Emacs, restricted to the actions FerroIDE has.
 
-use crate::{Binding, EDITOR_INPUT_CONTEXT};
+use crate::{Binding, EDITOR_INPUT_CONTEXT, SQL_CONSOLE_INPUT_CONTEXT};
 
 const fn b(keystrokes: &'static str, action: &'static str) -> Binding {
     Binding {
@@ -20,6 +20,15 @@ const fn e(keystrokes: &'static str, action: &'static str) -> Binding {
         keystrokes,
         action,
         context: Some(EDITOR_INPUT_CONTEXT),
+    }
+}
+
+/// A binding of the SQL console's text (Stage 12).
+const fn s(keystrokes: &'static str, action: &'static str) -> Binding {
+    Binding {
+        keystrokes,
+        action,
+        context: Some(SQL_CONSOLE_INPUT_CONTEXT),
     }
 }
 
@@ -129,6 +138,12 @@ pub(crate) const VSCODE: &[Binding] = &[
     b("shift-f11", "ferro::StepOut"),
     b("f6", "ferro::Pause"),
     b("ctrl-f10", "ferro::RunToCursor"),
+    // Stage 12: SQL consoles (SQLTools' keys), the REST Client's Send
+    // Request and Markdown's Open Preview to the Side.
+    s("ctrl-enter", "ferro::ExecuteStatement"),
+    s("ctrl-shift-enter", "ferro::ExecuteScript"),
+    e("ctrl-alt-r", "ferro::SendHttpRequest"),
+    e("ctrl-k v", "ferro::ToggleMarkdownPreview"),
 ];
 
 pub(crate) const VSCODE_MAC: MacRule = MacRule::CtrlToCmd {
@@ -250,6 +265,11 @@ pub(crate) const JETBRAINS: &[Binding] = &[
     e("ctrl-alt-shift-up", "ferro::PreviousChange"),
     // Stage 9 history views (IntelliJ has no default for Annotate).
     b("ctrl-alt-shift-b", "ferro::AnnotateWithGitBlame"),
+    // Stage 12: DataGrip's Execute and Stop in the console; HTTP requests
+    // run from their ▶ icon or Run at Caret (Ctrl+Shift+F10).
+    s("ctrl-enter", "ferro::ExecuteStatement"),
+    s("ctrl-shift-enter", "ferro::ExecuteScript"),
+    s("ctrl-f2", "ferro::CancelStatement"),
 ];
 
 pub(crate) const JETBRAINS_MAC: MacRule = MacRule::Explicit(&[
@@ -339,6 +359,10 @@ pub(crate) const JETBRAINS_MAC: MacRule = MacRule::Explicit(&[
     e("ctrl-alt-shift-up", "ferro::PreviousChange"),
     // Stage 9 history views
     b("cmd-alt-shift-b", "ferro::AnnotateWithGitBlame"),
+    // Stage 12
+    s("cmd-enter", "ferro::ExecuteStatement"),
+    s("cmd-shift-enter", "ferro::ExecuteScript"),
+    s("cmd-f2", "ferro::CancelStatement"),
 ]);
 
 // ---------------------------------------------------------------------------
@@ -418,6 +442,11 @@ pub(crate) const ZED: &[Binding] = &[
     b("f11", "ferro::StepInto"),
     b("shift-f11", "ferro::StepOut"),
     b("f6", "ferro::Pause"),
+    // Stage 12: Zed's markdown::OpenPreviewToTheSide.
+    s("ctrl-enter", "ferro::ExecuteStatement"),
+    s("ctrl-shift-enter", "ferro::ExecuteScript"),
+    e("ctrl-alt-r", "ferro::SendHttpRequest"),
+    e("ctrl-k v", "ferro::ToggleMarkdownPreview"),
 ];
 
 pub(crate) const ZED_MAC: MacRule = MacRule::CtrlToCmd {
@@ -481,6 +510,10 @@ pub(crate) const SUBLIME: &[Binding] = &[
     e("ctrl-shift-space", "ferro::ExpandSelection"),
     e("f12", "ferro::GoToDefinition"),
     e("shift-f12", "ferro::FindUsages"),
+    // Stage 12
+    s("ctrl-enter", "ferro::ExecuteStatement"),
+    s("ctrl-shift-enter", "ferro::ExecuteScript"),
+    e("ctrl-alt-r", "ferro::SendHttpRequest"),
 ];
 
 pub(crate) const SUBLIME_MAC: MacRule = MacRule::CtrlToCmd {
@@ -548,6 +581,11 @@ pub(crate) const EMACS: &[Binding] = &[
     b("ctrl-x ctrl-a ctrl-r", "ferro::Resume"),
     b("ctrl-x ctrl-a ctrl-u", "ferro::RunToCursor"),
     b("ctrl-x ctrl-a ctrl-p", "ferro::EvaluateExpression"),
+    // Stage 12: sql-mode's send-paragraph and send-buffer, restclient's
+    // send-current.
+    s("ctrl-c ctrl-c", "ferro::ExecuteStatement"),
+    s("ctrl-c ctrl-b", "ferro::ExecuteScript"),
+    e("ctrl-c ctrl-v", "ferro::SendHttpRequest"),
 ];
 
 pub(crate) const EMACS_MAC: MacRule = MacRule::Same;

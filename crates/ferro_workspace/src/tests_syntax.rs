@@ -140,6 +140,10 @@ fn every_pack_compiles_in_the_editor_highlighter(cx: &mut TestAppContext) {
     let registry = languages::registry();
     let mut checked = 0;
     for pack in registry.packs() {
+        // Stage 12: `.http` files have no grammar (plain text on purpose).
+        if pack.manifest().grammar.is_none() {
+            continue;
+        }
         // GPUI Kit joins injections, locals and highlights into one query; a
         // query it cannot compile falls back to plain text.
         let highlighter = SyntaxHighlighter::new(pack.id());

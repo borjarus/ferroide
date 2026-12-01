@@ -9,8 +9,9 @@
 //!
 //! The time from process start to the first rendered frame (the Stage 0
 //! startup budget) is logged at `info` level under `ferro::startup`;
-//! `--exit-after-first-frame` prints it as `startup_ms=…` and quits, which is
-//! what `cargo xtask spike` measures.
+//! `--exit-after-first-frame` prints it as `startup_ms=…` (with the resident
+//! memory and whether the tools' background runtime started) and quits,
+//! which is what `cargo xtask spike` measures.
 
 #![cfg_attr(
     all(not(debug_assertions), target_os = "windows"),
@@ -116,6 +117,12 @@ fn main() {
                     );
                     if exit {
                         println!("startup_ms={:.1}", elapsed.as_secs_f64() * 1000.0);
+                        // Stage 12: the tools load lazily — no background
+                        // runtime and no extra memory before they are used.
+                        if let Some(memory) = memory_stats::memory_stats() {
+                            println!("rss_mb={:.1}", memory.physical_mem as f64 / 1048576.0);
+                        }
+                        println!("background_runtime={}", ferro_runtime::started());
                         cx.quit();
                     }
                 });

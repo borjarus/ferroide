@@ -1,0 +1,29 @@
+[package]
+name = "ferro_tools_http"
+description = "FerroIDE HTTP Client: .http/.rest files, environments, request history and responses"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+futures.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+ferro_services.workspace = true
+ferro_runtime = { path = "../ferro_runtime" }
+# rustls on ring, installed explicitly (no aws-lc build).
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "http2", "charset", "gzip", "deflate", "cookies", "system-proxy"] }
+encoding_rs = "0.8"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+
+[dev-dependencies]
+tempfile = "3"
+smol.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,12 @@
+# A built-in Language Pack in the extension format (Stage 12): requests
+# for the HTTP Client. There is no linked grammar for it, so the pack gives
+# detection, comments and brackets; the ▶ icons come from the HTTP Client.
+id = "lang-http"
+name = "HTTP Requests"
+version = "1.0.0"
+api = "0.1"
+description = "HTTP Client request files (.http, .rest): detection and comments."
+authors = ["FerroIDE"]
+license = "Apache-2.0 OR MIT"
+categories = ["language"]
+languages = ["languages/http"]
