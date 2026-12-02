@@ -138,9 +138,22 @@ fn draw(cx: &mut TestAppContext, o: &Opened) {
 }
 
 fn editor(cx: &mut TestAppContext, o: &Opened, path: PathBuf) -> Entity<EditorPanel> {
+    let expected = std::fs::read_to_string(&path).unwrap();
     with(cx, o, |ws, w, cx| ws.open_file(path, w, cx));
     draw(cx, o);
-    cx.read(|cx| o.ws.read(cx).active_editor_entity()).unwrap()
+    let editor = cx.read(|cx| o.ws.read(cx).active_editor_entity()).unwrap();
+    // The project service reads the file on its own thread, which
+    // `run_until_parked` does not wait for: wait for the text to arrive.
+    let started = std::time::Instant::now();
+    while cx.read(|cx| editor.read(cx).text(cx)).as_deref() != Some(expected.as_str()) {
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(30),
+            "timed out waiting for the editor to load"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        draw(cx, o);
+    }
+    editor
 }
 
 fn chat(cx: &mut TestAppContext, o: &Opened) -> Entity<AiChatView> {

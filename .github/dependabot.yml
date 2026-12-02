@@ -12,8 +12,13 @@ updates:
       rust-dependencies:
         patterns: ["*"]
         exclude-patterns: ["gpui-kit"]
+        update-types: [minor, patch]
     ignore:
       - dependency-name: gpui-kit
+      # Major bumps break the API (e.g. quick-xml) and fail CI every week;
+      # they are done by hand, together with the code changes they need.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: "/"
     schedule:

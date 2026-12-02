@@ -278,7 +278,7 @@ pub fn kill_tree(pid: u32, exited: Arc<AtomicBool>) {
     }
     #[cfg(unix)]
     {
-        let signal = |name: &str| {
+        let signal = move |name: &str| {
             Command::new("kill")
                 .args([&format!("-{name}"), "--", &format!("-{pid}")])
                 .stdin(Stdio::null())

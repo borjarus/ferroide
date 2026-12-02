@@ -23,7 +23,7 @@ jobs:
     name: Format, clippy, typos, licenses
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.99"
@@ -50,7 +50,7 @@ jobs:
         os: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["ubuntu-24.04","windows-2025","macos-15","macos-15-intel"]' || '["ubuntu-24.04","windows-2025","macos-15"]') }}
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.99"
@@ -59,6 +59,16 @@ jobs:
         run: ./script/linux-deps.sh
       - uses: Swatinem/rust-cache@v2
       - uses: taiki-e/install-action@nextest
+        id: nextest
+        # Windows runners intermittently fail to start bash for this action
+        # (actions/partner-runner-images#169); fall back to the prebuilt binary.
+        continue-on-error: ${{ runner.os == 'Windows' }}
+      - name: Install nextest (fallback)
+        if: steps.nextest.outcome == 'failure'
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://get.nexte.st/latest/windows -OutFile "$env:RUNNER_TEMP\nextest.zip"
+          Expand-Archive "$env:RUNNER_TEMP\nextest.zip" -DestinationPath "$env:USERPROFILE\.cargo\bin" -Force
       - run: cargo nextest run --workspace --no-fail-fast
       - run: cargo test --workspace --doc
 
@@ -70,18 +80,19 @@ jobs:
       FERRO_LSP_INSTALL_DIR: ${{ github.workspace }}/.lsp-servers
       FERRO_LSP_REQUIRE: rust-analyzer,basedpyright,vtsls,gopls
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.99"
           components: rust-analyzer
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version: "1.24"
-      - uses: actions/setup-node@v4
+          cache: false
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install the servers (FerroIDE's installer layout)
@@ -102,11 +113,11 @@ jobs:
       FERRO_DAP_INSTALL_DIR: ${{ github.workspace }}/.debuggers
       FERRO_DAP_REQUIRE: debugpy
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.99"
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install the adapters (FerroIDE's installer layout)
@@ -125,7 +136,7 @@ jobs:
     env:
       FERRO_EXT_REQUIRE: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.99"
@@ -170,7 +181,7 @@ jobs:
       FERRO_DB_MYSQL_URL: mysql://root:ferro@127.0.0.1:3306/ferro
       FERRO_DB_MSSQL: server=tcp:127.0.0.1,1433;user=sa;password=Ferro-Passw0rd;TrustServerCertificate=true
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.99"
@@ -186,13 +197,13 @@ jobs:
         os: [windows-2025, macos-15]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.99"
       - uses: Swatinem/rust-cache@v2
       - run: cargo xtask spike --seconds 5
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: spike-${{ matrix.os }}
           path: docs/reports/spike-*.json

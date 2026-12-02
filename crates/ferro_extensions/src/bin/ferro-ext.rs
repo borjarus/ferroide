@@ -137,9 +137,14 @@ fn build(dir: &Path) -> Result<ExtensionManifest> {
                 .map(|v| v.trim().trim_matches('"').to_string())
         })
         .context("no package name in Cargo.toml")?;
-    let target_dir = std::env::var_os("CARGO_TARGET_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| dir.join("target"));
+    // Absolute, because the child cargo runs in `dir` and would resolve a
+    // relative target dir against it (building into `dir/dir/target`).
+    let target_dir = std::path::absolute(
+        std::env::var_os("CARGO_TARGET_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| dir.join("target")),
+    )
+    .context("target dir")?;
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
     let status = Command::new(cargo)
         .args(["build", "--release", "--target", "wasm32-wasip2"])

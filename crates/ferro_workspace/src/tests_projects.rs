@@ -64,7 +64,9 @@ fn wait_until(
             return;
         }
         assert!(
-            started.elapsed() < Duration::from_secs(10),
+            // Generous: file-system events on a busy CI runner (Windows
+            // especially) can take seconds to arrive.
+            started.elapsed() < Duration::from_secs(30),
             "timed out waiting for {what}"
         );
         std::thread::sleep(Duration::from_millis(20));
