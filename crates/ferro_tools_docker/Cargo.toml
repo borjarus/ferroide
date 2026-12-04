@@ -13,7 +13,6 @@ anyhow.workspace = true
 futures.workspace = true
 async-channel.workspace = true
 serde_json.workspace = true
-tracing.workspace = true
 ferro_services.workspace = true
 ferro_runtime = { path = "../ferro_runtime" }
 # The local daemon only (Unix socket, named pipe or plain TCP): no TLS.
