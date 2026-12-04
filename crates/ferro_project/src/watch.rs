@@ -10,7 +10,9 @@
 //! - it exists and was created during the burst → `Added`;
 //! - it exists otherwise → `Changed`;
 //! - it is gone and the burst started by creating it → nothing (a
-//!   temporary file);
+//!   temporary file), unless the owner already knows the path (macOS
+//!   FSEvents keeps a path's "created" flag on its later events, so a
+//!   removal can look like a short-lived file);
 //! - it is gone otherwise → `Removed`.
 //!
 //! Paths inside `.git` and paths matched by the root's `.gitignore` are
@@ -118,6 +120,19 @@ impl FileWatcher {
         debounce: Duration,
         sink: impl Fn(Vec<ProjectEvent>) + Send + 'static,
     ) -> Result<Self> {
+        Self::with_known(root, filter, debounce, |_| false, sink)
+    }
+
+    /// Like [`FileWatcher::new`]; `known` tells whether the owner already
+    /// has a path, so its removal is reported even when the burst looks
+    /// like a temporary file's.
+    pub fn with_known(
+        root: &Path,
+        filter: Arc<IgnoreFilter>,
+        debounce: Duration,
+        known: impl Fn(&Path) -> bool + Send + 'static,
+        sink: impl Fn(Vec<ProjectEvent>) + Send + 'static,
+    ) -> Result<Self> {
         let (tx, rx) = mpsc::channel::<notify::Result<notify::Event>>();
         let mut watcher = notify::recommended_watcher(move |event| {
             let _ = tx.send(event);
@@ -152,7 +167,7 @@ impl FileWatcher {
                     {
                         filter.reload();
                     }
-                    let events = settle(&order, &burst, &filter);
+                    let events = settle(&order, &burst, &filter, &known);
                     if !events.is_empty() {
                         sink(events);
                     }
@@ -200,6 +215,7 @@ fn settle(
     order: &[PathBuf],
     burst: &HashMap<PathBuf, Seen>,
     filter: &IgnoreFilter,
+    known: &dyn Fn(&Path) -> bool,
 ) -> Vec<ProjectEvent> {
     let mut events = Vec::new();
     for path in order {
@@ -211,8 +227,8 @@ fn settle(
         let event = match (exists, seen.created, seen.created_first) {
             (true, true, _) => ProjectEvent::Added(path.clone()),
             (true, false, _) => ProjectEvent::Changed(path.clone()),
-            (false, _, true) => continue,
-            (false, _, false) => ProjectEvent::Removed(path.clone()),
+            (false, _, true) if !known(path) => continue,
+            (false, _, _) => ProjectEvent::Removed(path.clone()),
         };
         events.push(event);
     }

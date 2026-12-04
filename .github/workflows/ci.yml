@@ -87,7 +87,7 @@ jobs:
           components: rust-analyzer
       - uses: actions/setup-go@v7
         with:
-          go-version: "1.24"
+          go-version: stable
           cache: false
       - uses: actions/setup-node@v7
         with:
@@ -101,7 +101,9 @@ jobs:
           npm install --prefix "$FERRO_LSP_INSTALL_DIR/vtsls" --no-save @vtsls/language-server typescript
           python -m venv "$FERRO_LSP_INSTALL_DIR/basedpyright/venv"
           "$FERRO_LSP_INSTALL_DIR/basedpyright/venv/bin/pip" install basedpyright
-          GOBIN="$FERRO_LSP_INSTALL_DIR/gopls/bin" go install golang.org/x/tools/gopls@latest
+          # gopls@latest may need a newer Go than the runner has: let Go
+          # fetch the toolchain it asks for.
+          GOTOOLCHAIN=auto GOBIN="$FERRO_LSP_INSTALL_DIR/gopls/bin" go install golang.org/x/tools/gopls@latest
       - uses: Swatinem/rust-cache@v2
       - run: cargo test -p ferro_lsp --test real_servers -- --ignored --test-threads 1
 

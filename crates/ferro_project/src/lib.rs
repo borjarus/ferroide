@@ -174,7 +174,17 @@ fn start_watcher(weak: Weak<Inner>, root: PathBuf, filter: Arc<IgnoreFilter>) {
         return;
     };
     let sink = weak.clone();
-    let watcher = FileWatcher::new(&root, filter, debounce, move |events| {
+    let index = weak.clone();
+    let known = move |path: &Path| {
+        index.upgrade().is_some_and(|inner| {
+            inner
+                .index
+                .snapshot()
+                .iter()
+                .any(|f| f.path.starts_with(path))
+        })
+    };
+    let watcher = FileWatcher::with_known(&root, filter, debounce, known, move |events| {
         if let Some(inner) = sink.upgrade() {
             inner.apply(events);
         }
