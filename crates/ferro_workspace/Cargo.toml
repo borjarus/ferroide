@@ -34,7 +34,6 @@ ferro_tasks.workspace = true
 ferro_vcs.workspace = true
 ferro_dap.workspace = true
 ferro_extensions.workspace = true
-ferro_runtime.workspace = true
 ferro_tools_db.workspace = true
 ferro_tools_http.workspace = true
 ferro_tools_docker.workspace = true

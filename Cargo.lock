@@ -2828,7 +2828,6 @@ version = "0.1.0"
 dependencies = [
  "ferro_text",
  "thiserror 2.0.20",
- "tracing",
  "tree-sitter",
 ]
 
@@ -2938,7 +2937,6 @@ dependencies = [
  "futures",
  "serde_json",
  "smol",
- "tracing",
 ]
 
 [[package]]
@@ -3003,7 +3001,6 @@ dependencies = [
  "ferro_languages",
  "ferro_lsp",
  "ferro_project",
- "ferro_runtime",
  "ferro_services",
  "ferro_settings",
  "ferro_syntax",
