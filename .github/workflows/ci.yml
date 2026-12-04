@@ -17,6 +17,10 @@ env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: -D warnings
   RUST_BACKTRACE: 1
+  # Use the toolchain each job installs and skip rust-toolchain.toml: its
+  # extra components made rustup sync mid-job, which intermittently failed
+  # with "detected conflict: 'bin/cargo-clippy'". Keep in step with it.
+  RUSTUP_TOOLCHAIN: "1.99"
 
 jobs:
   lint:
@@ -84,7 +88,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.99"
-          components: rust-analyzer
+          components: rust-analyzer, rust-src
       - uses: actions/setup-go@v7
         with:
           go-version: stable
