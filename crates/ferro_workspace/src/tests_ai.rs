@@ -156,6 +156,21 @@ fn editor(cx: &mut TestAppContext, o: &Opened, path: PathBuf) -> Entity<EditorPa
     editor
 }
 
+/// Wait until `ai` has received `count` requests. The chat's first question
+/// waits for the project overview, read on the project service's own
+/// thread, which `run_until_parked` does not wait for.
+fn wait_for_requests(cx: &mut TestAppContext, o: &Opened, ai: &ScriptedAi, count: usize) {
+    let started = std::time::Instant::now();
+    while ai.requests().len() < count {
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(30),
+            "timed out waiting for request {count}"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        draw(cx, o);
+    }
+}
+
 fn chat(cx: &mut TestAppContext, o: &Opened) -> Entity<AiChatView> {
     with(cx, o, |ws, w, cx| ws.ai_chat(w, cx)).expect("the chat exists while the assistant is on")
 }
@@ -237,6 +252,7 @@ fn the_chat_sends_the_active_file_but_never_an_excluded_one(cx: &mut TestAppCont
         c.set_input("What does main do?", w, cx);
         c.send_input(w, cx);
     });
+    wait_for_requests(cx, &o, &ai, 1);
     let requests = ai.requests();
     assert_eq!(requests.len(), 1);
     let request = &requests[0];
@@ -259,6 +275,7 @@ fn the_chat_sends_the_active_file_but_never_an_excluded_one(cx: &mut TestAppCont
         c.set_input("And then?", w, cx);
         c.send_input(w, cx);
     });
+    wait_for_requests(cx, &o, &ai, 2);
     let second = ai.requests()[1].clone();
     assert_eq!(second.messages.len(), 3);
     assert_eq!(
@@ -273,6 +290,7 @@ fn the_chat_sends_the_active_file_but_never_an_excluded_one(cx: &mut TestAppCont
         c.set_input("Anything wrong here?", w, cx);
         c.send_input(w, cx);
     });
+    wait_for_requests(cx, &o, &ai, 3);
     let third = ai.requests()[2].clone();
     assert!(third.context.is_empty());
     assert!(!third.messages.last().unwrap().content.contains("secret"));
