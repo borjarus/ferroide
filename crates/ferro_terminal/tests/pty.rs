@@ -206,7 +206,9 @@ fn git_bash_reports_exit_codes() {
 #[cfg(unix)]
 #[test]
 fn bash_reports_exit_codes() {
-    echo_exit_code_resize_exit(&["bash"], "(exit 4)", 4, "exit 7");
+    // Not `(exit 4)`: macOS ships bash 3.2, where the integration sees
+    // commands through the DEBUG trap, which a subshell does not reach.
+    echo_exit_code_resize_exit(&["bash"], "sh -c 'exit 4'", 4, "exit 7");
 }
 
 #[cfg(unix)]
@@ -217,8 +219,17 @@ fn sh_runs_commands_and_exits() {
     };
     let mut h = Harness::new();
     let id = open(&h, &shell, None);
+    h.wait_event(id, "the first prompt", |e| *e == TerminalEvent::Changed(id));
     h.service.write(id, b"echo hello-ferro\r");
-    h.wait_screen(id, "echo output", |s| has_line(s, "hello-ferro"));
+    // Typed ahead of the prompt, the command is echoed before it and the
+    // output follows the prompt on its line (`$ hello-ferro`): sh has no
+    // shell integration to tell the two apart.
+    h.wait_screen(id, "echo output", |s| {
+        s.lines.iter().any(|l| {
+            let text = line_text(l);
+            text.trim_end().ends_with("hello-ferro") && !text.contains("echo")
+        })
+    });
     h.service.write(id, b"exit 7\r");
     let event = h.wait_event(id, "Exited", |e| matches!(e, TerminalEvent::Exited { .. }));
     assert_eq!(event, TerminalEvent::Exited { id, code: Some(7) });

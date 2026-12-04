@@ -200,8 +200,14 @@ fn project_settings_override_the_editor_and_reload_live(cx: &mut TestAppContext)
     // Files outside the project keep the global settings.
     assert_eq!(tab_size(cx, Path::new("/elsewhere/x.rs")), 4);
 
-    write(&root, ".ferroide/settings.toml", "[editor]\ntab_size = 8\n");
+    // The watcher starts in the background and may miss an edit made before
+    // it is running (seen on Windows runners): write again until it reloads.
+    let mut written: Option<Instant> = None;
     wait_until(cx, "the project settings to reload", |cx| {
+        if written.is_none_or(|at| at.elapsed() > Duration::from_secs(2)) {
+            write(&root, ".ferroide/settings.toml", "[editor]\ntab_size = 8\n");
+            written = Some(Instant::now());
+        }
         tab_size(cx, &main) == 8
     });
 }

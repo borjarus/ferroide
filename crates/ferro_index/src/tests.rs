@@ -244,10 +244,19 @@ fn the_trigram_index_narrows_literal_searches() {
     );
     smol::block_on(index.ready());
     assert!(index.uses_trigrams());
-    let candidates = index.text_candidates(&query("Needle")).unwrap();
-    let mut shown: Vec<&str> = candidates.iter().map(|c| c.shown.as_str()).collect();
-    shown.sort();
-    assert_eq!(shown, vec!["docs/notes.md", "src/lib.rs"]);
+    // Late watcher events for the files written above (Windows) can mark
+    // some as changed, and changed files are always candidates, until they
+    // are indexed again.
+    until("the trigram index to narrow the search", || {
+        let mut shown: Vec<String> = index
+            .text_candidates(&query("Needle"))
+            .unwrap()
+            .into_iter()
+            .map(|c| c.shown)
+            .collect();
+        shown.sort();
+        shown == ["docs/notes.md", "src/lib.rs"]
+    });
     // Regular expressions cannot be narrowed: every file is a candidate.
     let all = index
         .text_candidates(&TextQuery {

@@ -25,7 +25,14 @@ pub(crate) fn watch(
     on_change: impl Fn() -> bool + Send + 'static,
 ) -> notify::Result<GitDirWatcher> {
     let (tx, rx) = mpsc::channel::<()>();
-    let roots = dirs.clone();
+    // Events carry resolved paths on some platforms (macOS reports
+    // `/private/var/…` for a directory under `/var/…`): match both forms.
+    let mut roots = dirs.clone();
+    roots.extend(
+        dirs.iter()
+            .filter_map(|d| std::fs::canonicalize(d).ok())
+            .filter(|c| !dirs.contains(c)),
+    );
     let mut watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
         let Ok(event) = event else { return };
         if matches!(event.kind, notify::EventKind::Access(_)) {

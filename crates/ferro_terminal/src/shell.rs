@@ -463,12 +463,13 @@ mod tests {
         assert_eq!(fish.args[0], "--init-command");
         assert!(fish.args[1].starts_with("source '"));
 
-        let pwsh = launch(&info("pwsh", r"C:\pwsh\pwsh.exe", &["-NoLogo"]), &options);
+        // `/`-separated: on Unix a `C:\…` path is one file name, not a pwsh.
+        let pwsh = launch(&info("pwsh", "/opt/pwsh/pwsh.exe", &["-NoLogo"]), &options);
         assert_eq!(pwsh.args[..3], ["-NoLogo", "-NoExit", "-Command"]);
         assert!(pwsh.args[3].contains("ferro.ps1"));
         assert!(pwsh.args[3].starts_with(". ([ScriptBlock]::Create("));
 
-        let cmd = launch(&info("cmd", r"C:\Windows\System32\cmd.exe", &[]), &options);
+        let cmd = launch(&info("cmd", "/Windows/System32/cmd.exe", &[]), &options);
         let prompt = &cmd.env.iter().find(|(k, _)| k == "PROMPT").unwrap().1;
         assert!(prompt.starts_with("$E]133;A$E\\"));
         assert!(prompt.ends_with("$E]133;B$E\\"));

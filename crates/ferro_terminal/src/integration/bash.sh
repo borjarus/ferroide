@@ -29,6 +29,7 @@ if [ -z "$__ferro_integrated" ]; then
             printf '\033]133;D;%s\007' "$code"
         fi
         __ferro_ran=0
+        __ferro_at_prompt=0
         return $code
     }
 
@@ -49,7 +50,30 @@ if [ -z "$__ferro_integrated" ]; then
         PROMPT_COMMAND="__ferro_precmd"$'\n'"${PROMPT_COMMAND}"$'\n'"__ferro_wrap_ps1"
     fi
 
-    # PS0 is shown when a command line is accepted (bash 4.4+). The
-    # arithmetic in the empty substring sets the flag in this shell.
-    PS0="${PS0}\${__ferro_x:\$((__ferro_ran=1)):0}\033]133;C\007"
+    if [ "${BASH_VERSINFO[0]}" -gt 4 ] ||
+        { [ "${BASH_VERSINFO[0]}" -eq 4 ] && [ "${BASH_VERSINFO[1]}" -ge 4 ]; }; then
+        # PS0 is shown when a command line is accepted (bash 4.4+). The
+        # arithmetic in the empty substring sets the flag in this shell.
+        PS0="${PS0}\${__ferro_x:\$((__ferro_ran=1)):0}\033]133;C\007"
+    elif [ -z "$(trap -p DEBUG)" ]; then
+        # Older bash (macOS ships 3.2): the DEBUG trap before the first
+        # command after a prompt marks the command line as accepted. A line
+        # that is only a subshell, `( … )`, does not reach it.
+        __ferro_at_prompt=0
+        __ferro_debug() {
+            if [ "$__ferro_at_prompt" = 1 ] && [ "$BASH_COMMAND" != __ferro_precmd ]; then
+                __ferro_at_prompt=0
+                __ferro_ran=1
+                printf '\033]133;C\007'
+            fi
+        }
+        __ferro_wrap_ps1_old() {
+            local code=$?
+            __ferro_wrap_ps1
+            __ferro_at_prompt=1
+            return $code
+        }
+        PROMPT_COMMAND="${PROMPT_COMMAND%__ferro_wrap_ps1}__ferro_wrap_ps1_old"
+        trap '__ferro_debug' DEBUG
+    fi
 fi

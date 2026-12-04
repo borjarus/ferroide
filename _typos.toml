@@ -1,6 +1,22 @@
 [files]
-extend-exclude = ["Cargo.lock", "assets/locales/pl/*", "*.svg", "docs/FerroIDE_plan.md"]
+extend-exclude = [
+    "Cargo.lock",
+    "assets/locales/pl/*",
+    "*.svg",
+    "docs/FerroIDE_plan.md",
+    # Polish working notes.
+    "TODO-stage*.md",
+]
 
 [default.extend-words]
 # Polish words and project names that are not typos.
 ferro = "ferro"
+# Emacs' Grand Unified Debugger.
+GUD = "GUD"
+# gix's `rela_path` (repository-relative path).
+rela = "rela"
+# Snippet prefix (`for` in reverse) and partial inputs in tests.
+forr = "forr"
+fo = "fo"
+Hel = "Hel"
+SELEC = "SELEC"
